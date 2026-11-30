@@ -6,6 +6,11 @@ if (!file.exists("datos/STMSYJ-serie-1.csv"))
 for (f in sort(list.files("R", pattern = "\\.R$", full.names = TRUE))) source(f, encoding = "UTF-8")
 dir.create("figs", showWarnings = FALSE)
 
+# serie 1 (trimestral, T = 96): 8 trimestres = 2 años  -> tiene 12 bloques
+
+# serie 2 (semanal, T = 200):  10 semanas              -> tiene 20 bloques
+
+# serie 3 (mensual, T = 144):  12 meses = 1 año        -> tiene 12 bloques
 
 k_bloque <- c(8, 10, 12)
 k_sensibilidad <- list(c(6, 8, 12), c(8, 10, 20), c(8, 12, 18))
@@ -114,7 +119,8 @@ for (i in 1:3) {
   r$normalidad <- normalidad(e_el)
   r$sobreajuste <- sobreajuste(z, r$modelo)
   r$ciclo <- resumen_validacion(r$candidatos, r$m)
-  guardar_png(paste0(pref, "residuos.png"), graficar_residuos(r$modelo, x$fecha, meta, r$m), 9, 7)
+  guardar_png(paste0(pref, "residuos.png"), graficar_residuos(r$modelo, x$fecha, meta, r$m), 9, 6.5)
+  guardar_png(paste0(pref, "normalidad.png"), graficar_normalidad(r$modelo, meta), 9, 4)
   
   resultados[[i]] <- r
 }

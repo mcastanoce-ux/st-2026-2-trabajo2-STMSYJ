@@ -154,13 +154,15 @@ resumen_validacion <- function(ajustes, m) {
 # Gráficos de residuos
 # ---------------------------------------------------------------------------
 
-# Residuos en el tiempo, ACF y PACF con bandas, y gráfico cuantil-cuantil.
-graficar_residuos <- function(aj, fechas, meta, m) {
+# Residuos en el tiempo (arriba) y su ACF y PACF con bandas (abajo).
+# Con qq = TRUE agrega el gráfico cuantil-cuantil como cuarto panel.
+graficar_residuos <- function(aj, fechas, meta, m, qq = FALSE) {
   e <- aj$residuos
   f <- fechas[(length(fechas) - length(e) + 1):length(fechas)]
   fm <- funciones_muestrales(e, m)
-  op <- graphics::par(mfrow = c(2, 2), mar = c(4.5, 4.5, 3, 1), oma = c(2, 0, 0, 0))
-  on.exit(graphics::par(op))
+  if (qq) graphics::layout(matrix(1:4, 2, byrow = TRUE)) else graphics::layout(matrix(c(1, 1, 2, 3), 2, byrow = TRUE))
+  op <- graphics::par(mar = c(4.5, 4.5, 3, 1), oma = c(2, 0, 0, 0))
+  on.exit({ graphics::par(op); graphics::layout(1) })
   graphics::plot(f, e, type = "l", col = "#1f4e79", xlab = "Fecha", ylab = expression(hat(a)[t]),
                  main = sprintf("Residuos de %s", aj$etiqueta), cex.main = 0.9)
   graphics::abline(h = 0, col = "grey50")
@@ -174,11 +176,34 @@ graficar_residuos <- function(aj, fechas, meta, m) {
                  ylab = expression(hat(phi)[kk]), main = "PACF de los residuos", cex.main = 0.9)
   graphics::abline(h = 0)
   graphics::abline(h = c(-1, 1) * fm$banda_rb[1], lty = 2, col = "#c0392b")
+  if (qq) graficar_qq_panel(e)
+  graphics::mtext(sprintf("Serie %d: n = %d residuos; bandas ±1,96/√n en ACF y PACF; ±2σ̂ en el gráfico en el tiempo.",
+                          meta$serie, length(e)),
+                  side = 1, outer = TRUE, line = 0.5, cex = 0.75, adj = 0)
+}
+
+graficar_qq_panel <- function(e) {
   stats::qqnorm(e, main = "Gráfico cuantil-cuantil normal", cex.main = 0.9,
                 pch = 19, cex = 0.6, col = "#1f4e79",
                 xlab = "Cuantiles teóricos", ylab = "Cuantiles muestrales")
   stats::qqline(e, col = "#c0392b", lwd = 2)
-  graphics::mtext(sprintf("Serie %d: n = %d residuos; bandas ±1,96/√n en ACF y PACF; ±2σ̂ en el gráfico en el tiempo.",
-                          meta$serie, length(e)),
+}
+
+# Gráfico cuantil-cuantil (izquierda) e histograma con la densidad normal (derecha).
+graficar_normalidad <- function(aj, meta) {
+  e <- aj$residuos
+  op <- graphics::par(mfrow = c(1, 2), mar = c(4.5, 4.5, 3, 1), oma = c(2, 0, 0, 0))
+  on.exit(graphics::par(op))
+  graficar_qq_panel(e)
+  s <- stats::sd(e)
+  h <- graphics::hist(e, breaks = "FD", plot = FALSE)
+  xs <- seq(min(e), max(e), length.out = 200)
+  graphics::hist(e, breaks = "FD", freq = FALSE, col = "grey85", border = "white",
+                 ylim = c(0, max(h$density, stats::dnorm(0, 0, s)) * 1.05),
+                 main = "Histograma de los residuos", cex.main = 0.9,
+                 xlab = expression(hat(a)[t]), ylab = "Densidad")
+  graphics::lines(xs, stats::dnorm(xs, mean(e), s), col = "#c0392b", lwd = 2)
+  graphics::mtext(sprintf("Serie %d, %s: n = %d residuos; curva roja: densidad normal con la media y la DE de los residuos.",
+                          meta$serie, aj$etiqueta, length(e)),
                   side = 1, outer = TRUE, line = 0.5, cex = 0.75, adj = 0)
 }
