@@ -8,6 +8,7 @@ format:
   html:
     toc: true
     toc-depth: 2
+    toc-title: "Contenido"
     number-sections: true
     embed-resources: true
     fig-width: 8
@@ -52,11 +53,21 @@ tabla(fichas, caption = "Ficha de las tres series, calculada con código.")
 
 ## Qué mide cada serie y qué rasgo pesa en la decisión
 
+::: {.panel-tabset group="serie"}
+
+### Serie 1 · Estéril
+
 **Serie 1.** Mide el inventario de estéril depositado en la escombrera norte, en millones de toneladas acumuladas al cierre del trimestre; su primera diferencia es el estéril depositado en el trimestre. Para decidir cuándo radicar la ampliación pesa el **crecimiento por período**: con `r f2(tail(R1$datos$valor, 1))` Mt al cierre de 2026-04 frente a un tope de 125 Mt, lo que importa es a qué ritmo se depositan los `r f2(125 - tail(R1$datos$valor, 1))` Mt restantes y si ese ritmo cambia, porque el trámite tarda cuatro trimestres.
+
+### Serie 2 · Acción
 
 **Serie 2.** Mide el precio de cierre semanal de la acción, en pesos por acción. Para el calendario de venta del paquete pesan la **persistencia de los choques** y su tamaño: si los rendimientos semanales no son predecibles, el mejor pronóstico es el último precio y lo que decide entre vender de una vez o por tramos es cuánto se abre la incertidumbre en ocho semanas.
 
+### Serie 3 · Costo
+
 **Serie 3.** Mide el costo directo medio de extraer una tonelada de mineral, en dólares por tonelada. Para fijar la ley de corte pesa el **nivel** de los próximos seis meses, y con él la persistencia de los choques: cada dólar por tonelada de error cuesta cerca de 1,1 millones de dólares al mes, en cualquiera de las dos direcciones.
+
+:::
 
 # Escala y estabilización de la varianza
 
@@ -68,7 +79,9 @@ Para cada serie se presenta el gráfico en el tiempo y el gráfico, en escala lo
 
 El tamaño de bloque se fijó en 8 trimestres (2 años, 12 bloques) para la serie 1, 10 semanas (20 bloques) para la serie 2 y 12 meses (1 año, 12 bloques) para la serie 3: lo bastante largo para estimar una desviación con al menos 7 diferencias y lo bastante corto para tener 12 bloques o más. Como la pendiente depende del bloque, se reporta su sensibilidad.
 
-### Serie 1
+::: {.panel-tabset group="serie"}
+
+### Serie 1 · Estéril
 
 ```{r s1-tiempo, fig.cap = sprintf("Serie 1, estéril acumulado en la escombrera norte. T = %d observaciones trimestrales.", nrow(R1$datos))}
 graficar_serie(R1$datos)
@@ -82,7 +95,7 @@ graficar_sd_nivel(R1$sd_nivel, R1$meta)
 
 La pendiente estimada es `r f3(R1$sd_nivel$pendiente)` (error estándar `r f3(R1$sd_nivel$ee_pendiente)`), de modo que $\lambda \approx$ `r f2(R1$sd_nivel$lambda)`. La dispersión de lo que se deposita cada trimestre no crece con el inventario acumulado, lo cual tiene sentido físico: el estéril que se deposita depende del plan de minado, no de cuánto hay ya en la escombrera. El gráfico apunta a $\lambda = 1$.
 
-### Serie 2
+### Serie 2 · Acción
 
 ```{r s2-tiempo, fig.cap = sprintf("Serie 2, precio de cierre semanal de la acción. T = %d observaciones semanales.", nrow(R2$datos))}
 graficar_serie(R2$datos)
@@ -94,7 +107,7 @@ graficar_sd_nivel(R2$sd_nivel, R2$meta)
 
 La pendiente es `r f3(R2$sd_nivel$pendiente)` (ee `r f3(R2$sd_nivel$ee_pendiente)`), así que $\lambda \approx$ `r f2(R2$sd_nivel$lambda)`: la variación semanal en pesos es proporcional al precio, como se espera de un precio cuyos choques son porcentuales. El gráfico apunta al logaritmo.
 
-### Serie 3
+### Serie 3 · Costo
 
 ```{r s3-tiempo, fig.cap = sprintf("Serie 3, costo directo de extracción por tonelada. T = %d observaciones mensuales.", nrow(R3$datos))}
 graficar_serie(R3$datos)
@@ -106,6 +119,8 @@ graficar_sd_nivel(R3$sd_nivel, R3$meta)
 
 La pendiente es `r f3(R3$sd_nivel$pendiente)` con un error estándar de `r f3(R3$sd_nivel$ee_pendiente)`, mucho mayor que la propia pendiente, de modo que $\lambda \approx$ `r f2(R3$sd_nivel$lambda)` es muy impreciso. El nivel solo recorre de `r f2(min(R3$datos$valor))` a `r f2(max(R3$datos$valor))` USD/t (un cociente de `r f2(max(R3$datos$valor)/min(R3$datos$valor))`), un rango demasiado corto para que el gráfico distinga una relación entre dispersión y nivel. Este gráfico no decide la transformación de la serie 3; la decide el perfil de la sección 3.2.
 
+### Las tres series
+
 ```{r sens-bloque}
 sb <- do.call(rbind, lapply(resultados, function(r) cbind(Serie = r$meta$serie, r$sd_nivel_sens)))
 sb$pendiente <- f3(sb$pendiente); sb$lambda <- f2(sb$lambda)
@@ -114,6 +129,8 @@ tabla(sb, caption = "Sensibilidad de la pendiente al tamaño del bloque.")
 ```
 
 La lectura es estable en las series 1 ($\lambda$ cerca de 1) y 2 ($\lambda$ cerca de 0) y cambia de un extremo al otro en la serie 3, lo que confirma que allí el gráfico no tiene información suficiente.
+
+:::
 
 ## Perfil de log-verosimilitud de λ
 
@@ -129,6 +146,34 @@ sin el cual los perfiles de distintos $\lambda$ no serían comparables, porque c
 
 **Regla para redondear.** Dentro del intervalo se prefiere $\lambda = 1$, que deja la serie en su unidad; si 1 no está, $\lambda = 0$, cuya diferencia es un cambio porcentual; y si ninguno está, el múltiplo de 0,5 más cercano a $\hat\lambda$.
 
+::: {.panel-tabset group="serie"}
+
+### Serie 1 · Estéril
+
+```{r s1-perfil, fig.width = 7, fig.height = 5, fig.cap = "Serie 1: perfil de log-verosimilitud de λ."}
+graficar_perfil(R1$perfil, R1$lambda, R1$meta)
+```
+
+**Serie 1.** $\hat\lambda$ = `r f3(R1$perfil$lambda_hat)`, con intervalo [`r f3(R1$perfil$ic[1])`; `r f3(R1$perfil$ic[2])`]. El intervalo es estrecho, contiene a 1 y excluye a 0 y a 0,5. Se elige $\lambda = 1$, de acuerdo con el gráfico de dispersión contra nivel: la serie no se transforma.
+
+### Serie 2 · Acción
+
+```{r s2-perfil, fig.width = 7, fig.height = 5, fig.cap = "Serie 2: perfil de log-verosimilitud de λ."}
+graficar_perfil(R2$perfil, R2$lambda, R2$meta)
+```
+
+**Serie 2.** $\hat\lambda$ = `r f3(R2$perfil$lambda_hat)`, con intervalo [`r f3(R2$perfil$ic[1])`; `r f3(R2$perfil$ic[2])`]. El intervalo excluye a 1 (no transformar está claramente rechazado) y contiene a 0. Se elige $\lambda = 0$, el logaritmo, que además coincide con la pendiente cercana a 1 del gráfico de dispersión contra nivel.
+
+### Serie 3 · Costo
+
+```{r s3-perfil, fig.width = 7, fig.height = 5, fig.cap = "Serie 3: perfil de log-verosimilitud de λ."}
+graficar_perfil(R3$perfil, R3$lambda, R3$meta)
+```
+
+**Serie 3.** $\hat\lambda$ = `r f3(R3$perfil$lambda_hat)`, con un intervalo amplio, [`r f3(R3$perfil$ic[1])`; `r f3(R3$perfil$ic[2])`], que contiene a la vez a 0, a 0,5 y a 1. Los datos no distinguen entre esas transformaciones: la log-verosimilitud en $\lambda = 1$ queda a `r f2(R3$perfil$loglik_max - loglik_lambda(R3$datos$valor, 1))` unidades del máximo, por debajo del corte de `r f3(qchisq(0.95, 1)/2)`. La razón es el rango corto del nivel: entre `r f2(min(R3$datos$valor))` y `r f2(max(R3$datos$valor))` USD/t cualquier potencia es casi lineal (la correlación entre $Z_t$ y $g_{\hat\lambda}(Z_t)$ es `r formatC(cor(R3$datos$valor, boxcox_bc(R3$datos$valor, R3$perfil$lambda_hat)), format = "f", digits = 4, decimal.mark = ",")`). Se elige $\lambda = 1$: está dentro del intervalo, es el valor más simple y deja la serie en dólares por tonelada, que es la unidad en la cual el contexto mide la pérdida (cerca de 1,1 millones de dólares al mes por cada dólar de error). Notamos que 1 está cerca del extremo superior del intervalo; si la validación de la sección 7 mostrara residuos cuya dispersión crece con el nivel, la alternativa sería $\lambda = 0$.
+
+### Las tres series
+
 ```{r perfil-tabla}
 pt <- do.call(rbind, lapply(resultados, function(r) data.frame(
   Serie = r$meta$serie, lambda_hat = f3(r$perfil$lambda_hat),
@@ -137,24 +182,6 @@ pt <- do.call(rbind, lapply(resultados, function(r) data.frame(
 names(pt) <- c("Serie", "λ̂", "IC 95 %", "φ̂ del modelo de trabajo en λ̂", "λ elegido", "Razón")
 tabla(pt, caption = "Perfil de λ con el jacobiano: máximo, intervalo y valor elegido.")
 ```
-
-```{r s1-perfil, fig.width = 7, fig.height = 5, fig.cap = "Serie 1: perfil de log-verosimilitud de λ."}
-graficar_perfil(R1$perfil, R1$lambda, R1$meta)
-```
-
-**Serie 1.** $\hat\lambda$ = `r f3(R1$perfil$lambda_hat)`, con intervalo [`r f3(R1$perfil$ic[1])`; `r f3(R1$perfil$ic[2])`]. El intervalo es estrecho, contiene a 1 y excluye a 0 y a 0,5. Se elige $\lambda = 1$, de acuerdo con el gráfico de dispersión contra nivel: la serie no se transforma.
-
-```{r s2-perfil, fig.width = 7, fig.height = 5, fig.cap = "Serie 2: perfil de log-verosimilitud de λ."}
-graficar_perfil(R2$perfil, R2$lambda, R2$meta)
-```
-
-**Serie 2.** $\hat\lambda$ = `r f3(R2$perfil$lambda_hat)`, con intervalo [`r f3(R2$perfil$ic[1])`; `r f3(R2$perfil$ic[2])`]. El intervalo excluye a 1 (no transformar está claramente rechazado) y contiene a 0. Se elige $\lambda = 0$, el logaritmo, que además coincide con la pendiente cercana a 1 del gráfico de dispersión contra nivel.
-
-```{r s3-perfil, fig.width = 7, fig.height = 5, fig.cap = "Serie 3: perfil de log-verosimilitud de λ."}
-graficar_perfil(R3$perfil, R3$lambda, R3$meta)
-```
-
-**Serie 3.** $\hat\lambda$ = `r f3(R3$perfil$lambda_hat)`, con un intervalo amplio, [`r f3(R3$perfil$ic[1])`; `r f3(R3$perfil$ic[2])`], que contiene a la vez a 0, a 0,5 y a 1. Los datos no distinguen entre esas transformaciones: la log-verosimilitud en $\lambda = 1$ queda a `r f2(R3$perfil$loglik_max - loglik_lambda(R3$datos$valor, 1))` unidades del máximo, por debajo del corte de `r f3(qchisq(0.95, 1)/2)`. La razón es el rango corto del nivel: entre `r f2(min(R3$datos$valor))` y `r f2(max(R3$datos$valor))` USD/t cualquier potencia es casi lineal (la correlación entre $Z_t$ y $g_{\hat\lambda}(Z_t)$ es `r formatC(cor(R3$datos$valor, boxcox_bc(R3$datos$valor, R3$perfil$lambda_hat)), format = "f", digits = 4, decimal.mark = ",")`). Se elige $\lambda = 1$: está dentro del intervalo, es el valor más simple y deja la serie en dólares por tonelada, que es la unidad en la cual el contexto mide la pérdida (cerca de 1,1 millones de dólares al mes por cada dólar de error). Notamos que 1 está cerca del extremo superior del intervalo; si la validación de la sección 7 mostrara residuos cuya dispersión crece con el nivel, la alternativa sería $\lambda = 0$.
 
 **Sensibilidad al modelo de trabajo.** Se repitió el perfil con otros modelos para la serie diferenciada, con `stats::arima()` y el jacobiano de las $T-d$ observaciones que entran en cada verosimilitud.
 
@@ -168,6 +195,8 @@ tabla(sm, caption = "λ̂ e intervalo con distintos modelos de trabajo.")
 
 Con cualquier modelo que absorba la autocorrelación de la diferencia, la elección no cambia: $\lambda = 1$ en la serie 1, $\lambda = 0$ en la serie 2 y un intervalo que contiene a 1 en la serie 3. La única diferencia es la caminata aleatoria con deriva en la serie 1, que ignora la fuerte persistencia de $\nabla Z_t$ y por eso no sirve como modelo de trabajo para esa serie.
 
+### Verificación
+
 **Verificación del perfil propio.** El perfil se calcula con una implementación propia en R base (`loglik_ar1_exacta()` y `perfil_lambda()`, en `R/01-transformacion.R`). En tres valores de $\lambda$ se contrasta con la log-verosimilitud que reporta `arima(diff(g), order = c(1, 0, 0), include.mean = TRUE, method = "ML")` sobre la serie transformada y diferenciada, más el mismo jacobiano:
 
 ```{r verif}
@@ -180,13 +209,25 @@ tabla(vp, caption = "Contraste del perfil propio contra stats::arima().")
 
 Las diferencias son del orden de $10^{-9}$ o menores: la implementación propia reproduce la verosimilitud exacta de `arima()`.
 
+:::
+
 ## Qué representan la serie transformada y su diferencia
+
+::: {.panel-tabset group="serie"}
+
+### Serie 1 · Estéril
 
 **Serie 1 ($\lambda = 1$).** $g(Z_t) = Z_t$ es el inventario de estéril acumulado, en Mt. Su primera diferencia $\nabla Z_t$ es el estéril depositado durante el trimestre t, en Mt por trimestre (entre `r f2(min(diff(R1$datos$valor)))` y `r f2(max(diff(R1$datos$valor)))`, `r f2(mean(tail(diff(R1$datos$valor), 8)))` en promedio en los últimos dos años). Si la serie necesitara una segunda diferencia, $\nabla^2 Z_t$ sería el cambio en el ritmo de depósito de un trimestre al siguiente.
 
+### Serie 2 · Acción
+
 **Serie 2 ($\lambda = 0$).** $g(Z_t) = \ln Z_t$ es el logaritmo del precio. Su diferencia $\nabla \ln Z_t = \ln(Z_t/Z_{t-1})$ es el rendimiento logarítmico semanal, y $100\,\nabla \ln Z_t$ aproxima la variación porcentual del precio en la semana, $100\,(Z_t - Z_{t-1})/Z_{t-1}$, con buena precisión cuando la variación es pequeña. En la muestra, el rendimiento semanal medio es `r f2(mean(100*diff(log(R2$datos$valor))))` % y su desviación estándar `r f2(sd(100*diff(log(R2$datos$valor))))` %. En esta escala, un choque mueve el precio en un porcentaje, no en un número fijo de pesos, que es lo que muestra el gráfico de dispersión contra nivel.
 
+### Serie 3 · Costo
+
 **Serie 3 ($\lambda = 1$).** $g(Z_t) = Z_t$ es el costo directo por tonelada, en USD/t. Su diferencia $\nabla Z_t$ es el cambio del costo de un mes al siguiente, en USD/t por mes; por la regla del contexto, un cambio de un dólar no anticipado equivale a cerca de 1,1 millones de dólares al mes de mineral mal clasificado.
+
+:::
 
 ```{r}
 # g(Z_t) de cada serie, que pasa a la sección 4: resultados[[i]]$g
@@ -203,6 +244,36 @@ gnom <- c("Z_t", "\\ln Z_t", "Z_t")
 
 ## Varianza, r₁ y ACF de las diferencias
 
+Las dos piezas se leen con dos reglas del curso. La primera es la de la **varianza mínima**: diferenciar una serie no estacionaria reduce su varianza, y diferenciar una que ya es estacionaria la aumenta, porque si $W_t$ es estacionaria, $\operatorname{Var}(\nabla W_t) = 2\gamma_0(1-\rho_1)$, que supera $\gamma_0$ siempre que $\rho_1 < 1/2$. La segunda es la **forma de la ACF**: la de una serie no estacionaria arranca cerca de 1 y decae lento y casi en línea recta, mientras que la de una serie sobrediferenciada tiene un $r_1$ negativo cercano a $-0{,}5$, la huella de la raíz unitaria que una diferencia de más introduce en la parte MA.
+
+::: {.panel-tabset group="serie"}
+
+### Serie 1 · Estéril
+
+```{r s4a-acf1, fig.width = 10, fig.height = 3.8, fig.cap = "Serie 1: ACF muestral de Z, ∇Z y ∇²Z."}
+graficar_acf_diferencias(R1$g, R1$meta, "Z")
+```
+
+**Serie 1.** La ACF de $Z_t$ y la de $\nabla Z_t$ decaen igual de lento (r₁ = `r f3(R1$tabla_dif$r1[1])` y `r f3(R1$tabla_dif$r1[2])`): el estéril depositado por trimestre tampoco es estacionario. La de $\nabla^2 Z_t$ se corta tras el rezago 1 (r₁ = `r f3(R1$tabla_dif$r1[3])`). La varianza cae de `r formatC(R1$tabla_dif$varianza[2], format = "g", digits = 4, decimal.mark = ",")` a `r formatC(R1$tabla_dif$varianza[3], format = "g", digits = 4, decimal.mark = ",")` con la segunda diferencia y sube a `r formatC(R1$tabla_dif$varianza[4], format = "g", digits = 4, decimal.mark = ",")` con la tercera. Las dos reglas sugieren **d = 2**. La segunda diferencia no es excesiva: la varianza es mínima en d = 2, y el r₁ de $\nabla^2 Z_t$ es positivo, no cercano a $-0{,}5$.
+
+### Serie 2 · Acción
+
+```{r s4a-acf2, fig.width = 10, fig.height = 3.8, fig.cap = "Serie 2: ACF muestral de ln Z, ∇ln Z y ∇²ln Z."}
+graficar_acf_diferencias(R2$g, R2$meta, "ln Z")
+```
+
+**Serie 2.** La ACF de $\ln Z_t$ decae lento desde r₁ = `r f3(R2$tabla_dif$r1[1])`. La de $\nabla \ln Z_t$ no tiene ningún valor importante (r₁ = `r f3(R2$tabla_dif$r1[2])`), y la varianza es mínima en d = 1. Con una diferencia más, la varianza casi se duplica (de `r formatC(R2$tabla_dif$varianza[2], format = "g", digits = 4, decimal.mark = ",")` a `r formatC(R2$tabla_dif$varianza[3], format = "g", digits = 4, decimal.mark = ",")`) y r₁ cae a `r f3(R2$tabla_dif$r1[3])`, la señal típica de sobrediferenciación. Las dos reglas sugieren **d = 1**, y una sola diferencia no es excesiva.
+
+### Serie 3 · Costo
+
+```{r s4a-acf3, fig.width = 10, fig.height = 3.8, fig.cap = "Serie 3: ACF muestral de Z, ∇Z y ∇²Z."}
+graficar_acf_diferencias(R3$g, R3$meta, "Z")
+```
+
+**Serie 3.** La ACF de $Z_t$ decae lento desde r₁ = `r f3(R3$tabla_dif$r1[1])`, y la de $\nabla Z_t$ tiene valores de corto plazo y se apaga. La varianza es mínima en d = 1 (`r formatC(R3$tabla_dif$varianza[2], format = "g", digits = 4, decimal.mark = ",")`). La segunda diferencia la aumenta a `r formatC(R3$tabla_dif$varianza[3], format = "g", digits = 4, decimal.mark = ",")` y vuelve negativo a r₁ (`r f3(R3$tabla_dif$r1[3])`). Las reglas sugieren **d = 1**. La diferencia no es excesiva: el r₁ de $\nabla Z_t$ es `r f3(R3$tabla_dif$r1[2])`, lejos de $-0{,}5$.
+
+### Las tres series
+
 ```{r s4a-tabla}
 td <- do.call(rbind, lapply(resultados, function(r) {
   t <- r$tabla_dif
@@ -216,25 +287,7 @@ names(td) <- c("Serie", "Diferencia", "n", "Varianza muestral", "r₁", "r₂", 
 tabla(td, caption = "Varianza muestral y autocorrelaciones de g(Z_t) y de sus diferencias. ∇³g se incluye solo para mostrar que una diferencia más ya es excesiva.")
 ```
 
-```{r s4a-acf1, fig.width = 10, fig.height = 3.8, fig.cap = "Serie 1: ACF muestral de Z, ∇Z y ∇²Z."}
-graficar_acf_diferencias(R1$g, R1$meta, "Z")
-```
-
-```{r s4a-acf2, fig.width = 10, fig.height = 3.8, fig.cap = "Serie 2: ACF muestral de ln Z, ∇ln Z y ∇²ln Z."}
-graficar_acf_diferencias(R2$g, R2$meta, "ln Z")
-```
-
-```{r s4a-acf3, fig.width = 10, fig.height = 3.8, fig.cap = "Serie 3: ACF muestral de Z, ∇Z y ∇²Z."}
-graficar_acf_diferencias(R3$g, R3$meta, "Z")
-```
-
-Las dos piezas se leen con dos reglas del curso. La primera es la de la **varianza mínima**: diferenciar una serie no estacionaria reduce su varianza, y diferenciar una que ya es estacionaria la aumenta, porque si $W_t$ es estacionaria, $\operatorname{Var}(\nabla W_t) = 2\gamma_0(1-\rho_1)$, que supera $\gamma_0$ siempre que $\rho_1 < 1/2$. La segunda es la **forma de la ACF**: la de una serie no estacionaria arranca cerca de 1 y decae lento y casi en línea recta, mientras que la de una serie sobrediferenciada tiene un $r_1$ negativo cercano a $-0{,}5$, la huella de la raíz unitaria que una diferencia de más introduce en la parte MA.
-
-**Serie 1.** La ACF de $Z_t$ y la de $\nabla Z_t$ decaen igual de lento (r₁ = `r f3(R1$tabla_dif$r1[1])` y `r f3(R1$tabla_dif$r1[2])`): el estéril depositado por trimestre tampoco es estacionario. La de $\nabla^2 Z_t$ se corta tras el rezago 1 (r₁ = `r f3(R1$tabla_dif$r1[3])`). La varianza cae de `r formatC(R1$tabla_dif$varianza[2], format = "g", digits = 4, decimal.mark = ",")` a `r formatC(R1$tabla_dif$varianza[3], format = "g", digits = 4, decimal.mark = ",")` con la segunda diferencia y sube a `r formatC(R1$tabla_dif$varianza[4], format = "g", digits = 4, decimal.mark = ",")` con la tercera. Las dos reglas sugieren **d = 2**. La segunda diferencia no es excesiva: la varianza es mínima en d = 2, y el r₁ de $\nabla^2 Z_t$ es positivo, no cercano a $-0{,}5$.
-
-**Serie 2.** La ACF de $\ln Z_t$ decae lento desde r₁ = `r f3(R2$tabla_dif$r1[1])`. La de $\nabla \ln Z_t$ no tiene ningún valor importante (r₁ = `r f3(R2$tabla_dif$r1[2])`), y la varianza es mínima en d = 1. Con una diferencia más, la varianza casi se duplica (de `r formatC(R2$tabla_dif$varianza[2], format = "g", digits = 4, decimal.mark = ",")` a `r formatC(R2$tabla_dif$varianza[3], format = "g", digits = 4, decimal.mark = ",")`) y r₁ cae a `r f3(R2$tabla_dif$r1[3])`, la señal típica de sobrediferenciación. Las dos reglas sugieren **d = 1**, y una sola diferencia no es excesiva.
-
-**Serie 3.** La ACF de $Z_t$ decae lento desde r₁ = `r f3(R3$tabla_dif$r1[1])`, y la de $\nabla Z_t$ tiene valores de corto plazo y se apaga. La varianza es mínima en d = 1 (`r formatC(R3$tabla_dif$varianza[2], format = "g", digits = 4, decimal.mark = ",")`). La segunda diferencia la aumenta a `r formatC(R3$tabla_dif$varianza[3], format = "g", digits = 4, decimal.mark = ",")` y vuelve negativo a r₁ (`r f3(R3$tabla_dif$r1[3])`). Las reglas sugieren **d = 1**. La diferencia no es excesiva: el r₁ de $\nabla Z_t$ es `r f3(R3$tabla_dif$r1[2])`, lejos de $-0{,}5$.
+:::
 
 ## Pruebas de Dickey y Fuller aumentadas
 
@@ -246,25 +299,52 @@ la estima el equipo en R base por mínimos cuadrados (`adf_propia()`). $\beta_0$
 
 **Valores críticos.** Bajo $H_0$, $\hat\tau$ no sigue una $t$ de Student. Su distribución depende de la especificación determinista, y los valores críticos salen de la tabla de Fuller (1976, tabla 8.5.2), reproducida en Hamilton (1994, tabla B.6), para el tamaño de muestra efectivo. Son los que entrega `urca::ur.df()`. El valor p es la aproximación de MacKinnon (1996), calculada con `urca::punitroot()`.
 
-**Especificación determinista.** Se justifica con los gráficos en el tiempo de $g$, $\nabla g$ y $\nabla^2 g$:
-
-```{r s4b-dif1, fig.width = 8, fig.height = 7, fig.cap = "Serie 1: Z, ∇Z y ∇²Z en el tiempo."}
-graficar_diferencias(R1$datos$fecha, R1$g, R1$meta, "Z", "Mt")
-```
-
-```{r s4b-dif2, fig.width = 8, fig.height = 7, fig.cap = "Serie 2: ln Z, ∇ln Z y ∇²ln Z en el tiempo."}
-graficar_diferencias(R2$datos$fecha, R2$g, R2$meta, "ln Z", "ln(COP)")
-```
-
-```{r s4b-dif3, fig.width = 8, fig.height = 7, fig.cap = "Serie 3: Z, ∇Z y ∇²Z en el tiempo."}
-graficar_diferencias(R3$datos$fecha, R3$g, R3$meta, "Z", "USD/t")
-```
+**Especificación determinista.** Se justifica con los gráficos en el tiempo de $g$, $\nabla g$ y $\nabla^2 g$, que están en la pestaña de cada serie:
 
 - $g(Z_t)$, en las tres series, crece a lo largo de toda la muestra. Bajo la alterna, la serie sería estacionaria alrededor de una recta, así que la prueba se hace **con constante y tendencia**. Sin la tendencia, la prueba no tendría potencia contra esa alterna.
 - $\nabla g$ oscila alrededor de una media distinta de cero (el estéril depositado por trimestre, el rendimiento semanal medio y el aumento mensual medio del costo) y no muestra una recta, así que se usa **con constante**.
 - $\nabla^2 Z_t$ de la serie 1 oscila alrededor de cero, así que se usa **sin constante**.
 
 **Estrategia secuencial.** Se prueba primero sobre $g$, después sobre $\nabla g$ y, si hace falta, sobre $\nabla^2 g$. La secuencia se detiene en la primera serie en la que se rechaza la raíz unitaria.
+
+A continuación, en la pestaña de cada serie, van el gráfico que justifica la especificación y las pruebas con sus seis elementos.
+
+::: {.panel-tabset group="serie"}
+
+### Serie 1 · Estéril
+
+```{r s4b-dif1, fig.width = 8, fig.height = 7, fig.cap = "Serie 1: Z, ∇Z y ∇²Z en el tiempo."}
+graficar_diferencias(R1$datos$fecha, R1$g, R1$meta, "Z", "Mt")
+```
+
+```{r s4b-texto1, results = "asis"}
+nom1 <- c("$Z_t$", "$\\nabla Z_t$", "$\\nabla^2 Z_t$")
+for (a in R1$df) cat(texto_df(a, nom1[a$d + 1]), "\n")
+```
+
+### Serie 2 · Acción
+
+```{r s4b-dif2, fig.width = 8, fig.height = 7, fig.cap = "Serie 2: ln Z, ∇ln Z y ∇²ln Z en el tiempo."}
+graficar_diferencias(R2$datos$fecha, R2$g, R2$meta, "ln Z", "ln(COP)")
+```
+
+```{r s4b-texto2, results = "asis"}
+nom2 <- c("$\\ln Z_t$", "$\\nabla \\ln Z_t$", "$\\nabla^2 \\ln Z_t$")
+for (a in R2$df) cat(texto_df(a, nom2[a$d + 1]), "\n")
+```
+
+### Serie 3 · Costo
+
+```{r s4b-dif3, fig.width = 8, fig.height = 7, fig.cap = "Serie 3: Z, ∇Z y ∇²Z en el tiempo."}
+graficar_diferencias(R3$datos$fecha, R3$g, R3$meta, "Z", "USD/t")
+```
+
+```{r s4b-texto3, results = "asis"}
+nom3 <- c("$Z_t$", "$\\nabla Z_t$", "$\\nabla^2 Z_t$")
+for (a in R3$df) cat(texto_df(a, nom3[a$d + 1]), "\n")
+```
+
+### Las tres series
 
 ```{r s4b-tabla}
 dt <- do.call(rbind, lapply(resultados, function(r) cbind(Serie = r$meta$serie, r$df_tabla)))
@@ -275,29 +355,6 @@ out <- data.frame(Serie = dt$Serie, Prueba_sobre = dt$Serie_dif, Especificacion 
                   VC_5 = f2(dt$cv5), Valor_p = fp(dt$valor_p), Decision = dt$decision)
 names(out) <- c("Serie", "Sobre", "Especificación", "p", "n ef.", "γ̂", "τ̂", "VC 5 %", "Valor p", "Decisión")
 tabla(out, caption = "Pruebas de Dickey y Fuller aumentadas en estrategia secuencial (rezagos por BIC).")
-```
-
-A continuación van las pruebas con sus seis elementos.
-
-### Serie 1
-
-```{r s4b-texto1, results = "asis"}
-nom1 <- c("$Z_t$", "$\\nabla Z_t$", "$\\nabla^2 Z_t$")
-for (a in R1$df) cat(texto_df(a, nom1[a$d + 1]), "\n")
-```
-
-### Serie 2
-
-```{r s4b-texto2, results = "asis"}
-nom2 <- c("$\\ln Z_t$", "$\\nabla \\ln Z_t$", "$\\nabla^2 \\ln Z_t$")
-for (a in R2$df) cat(texto_df(a, nom2[a$d + 1]), "\n")
-```
-
-### Serie 3
-
-```{r s4b-texto3, results = "asis"}
-nom3 <- c("$Z_t$", "$\\nabla Z_t$", "$\\nabla^2 Z_t$")
-for (a in R3$df) cat(texto_df(a, nom3[a$d + 1]), "\n")
 ```
 
 **Sensibilidad.** La tabla siguiente repite cada prueba con las tres especificaciones y con AIC en lugar de BIC. Ninguna combinación cambia la decisión de la estrategia secuencial. En las tres series, $g$ no rechaza la raíz unitaria con ninguna especificación. En la serie 1, $\nabla Z_t$ tampoco la rechaza, y $\nabla^2 Z_t$ la rechaza con todas.
@@ -316,6 +373,8 @@ w <- data.frame(Serie = w$Serie, Sobre = w$d, Especificación = w$especificacion
 tabla(w, caption = "Sensibilidad de τ̂ a la especificación y al criterio de rezagos.", row.names = FALSE)
 ```
 
+### Verificación
+
 **Verificación de la implementación propia.** Con la misma especificación y los mismos rezagos, `urca::ur.df(y, type, lags = p, selectlags = "Fixed")` usa la misma muestra ($t = p+2, \dots, n$) y da el mismo $\hat\gamma$ y el mismo $\hat\tau$:
 
 ```{r s4b-verif}
@@ -328,6 +387,8 @@ tabla(vv, caption = "ADF propia contra urca::ur.df() con la misma especificació
 ```
 
 La selección automática de `ur.df(selectlags = "BIC")` no se usa para decidir, por dos razones. Nunca considera $p = 0$, porque su bucle de selección empieza en un rezago. Además, después de elegir, reestima sobre la muestra común y no sobre la más larga. La función propia evita las dos cosas.
+
+:::
 
 ## Número de diferencias
 
@@ -342,21 +403,33 @@ names(dec) <- c("Serie", "g(Z_t)", "d", "W_t", "Evidencia")
 tabla(dec, caption = "Decisión sobre el número de diferencias.")
 ```
 
-**Serie 1: d = 2.** El estéril acumulado es integrado de orden 2. Eso quiere decir que el estéril que se deposita cada trimestre, $\nabla Z_t$, es él mismo no estacionario: el ritmo de depósito pasó de 1,4–1,5 Mt por trimestre al principio a menos de 0,5 en 2018 y volvió a subir cerca de 1. Lo estacionario es el cambio de ese ritmo de un trimestre al siguiente.
-
-**Series 2 y 3: d = 1.** El logaritmo del precio y el costo por tonelada son integrados de orden 1. Lo estacionario es el rendimiento semanal en la serie 2 y el cambio mensual del costo en la serie 3.
-
 **¿Recta o tendencia estocástica?** En ninguna serie la evidencia indica estacionariedad alrededor de una recta: la prueba con constante y tendencia sobre $g$ no rechaza la raíz unitaria (valores p de `r fp(R1$df[[1]]$valor_p)`, `r fp(R2$df[[1]]$valor_p)` y `r fp(R3$df[[1]]$valor_p)`). Aun así, conviene dejar claro qué habría cambiado con la otra opción:
 
 - **Quitar la recta.** Si una serie fuera estacionaria alrededor de una recta, $g(Z_t) = \beta_0 + \beta_1 t + W_t$, la recta se quitaría estimando $\beta_0$ y $\beta_1$ por regresión de $g(Z_t)$ sobre $t$, o mejor, conjuntamente con el ARMA de $W_t$ (`tendencia = TRUE` en `ajustar_modelo()`). El residuo $W_t$ se modelaría como ARMA estacionario.
 - **Diferenciar en su lugar.** Si se diferenciara una serie así, $\nabla g(Z_t) = \beta_1 + (1-B)W_t$, se introduciría una raíz unitaria en la parte MA. Esa serie sobrediferenciada no es invertible, su ACF tiene un $r_1$ cercano a $-0{,}5$ y su varianza sube. Es lo que muestran las filas ∇²ln Z de la serie 2 y ∇²Z de la serie 3 en la tabla de varianzas.
 - **Efecto de un choque.** Con la recta, un choque se disipa y la serie vuelve a la tendencia determinista: el efecto es transitorio y los intervalos de pronóstico tienen ancho acotado. Con la raíz unitaria, el choque desplaza el nivel de forma permanente y la incertidumbre del pronóstico crece con el horizonte.
 
-En la unidad de cada problema, esto se lee así:
+::: {.panel-tabset group="serie"}
 
-- **Serie 1.** Un trimestre con un depósito inusual cambia de forma permanente tanto el inventario como el ritmo de depósito, porque d = 2. La fecha de llenado de la escombrera se mueve con cada choque.
-- **Serie 2.** Una caída del precio no se recupera por sí sola, lo cual es coherente con un mercado en el que los precios no tienen un nivel al que regresen.
-- **Serie 3.** Un aumento del costo, por ejemplo del combustible, se queda: para fijar la ley de corte, el último costo observado pesa mucho más que la tendencia histórica.
+### Serie 1 · Estéril
+
+**Serie 1: d = 2.** El estéril acumulado es integrado de orden 2. Eso quiere decir que el estéril que se deposita cada trimestre, $\nabla Z_t$, es él mismo no estacionario: el ritmo de depósito pasó de 1,4–1,5 Mt por trimestre al principio a menos de 0,5 en 2018 y volvió a subir cerca de 1. Lo estacionario es el cambio de ese ritmo de un trimestre al siguiente.
+
+**Efecto de un choque.** Un trimestre con un depósito inusual cambia de forma permanente tanto el inventario como el ritmo de depósito, porque d = 2. La fecha de llenado de la escombrera se mueve con cada choque.
+
+### Serie 2 · Acción
+
+**Serie 2: d = 1.** El logaritmo del precio es integrado de orden 1. Lo estacionario es el rendimiento semanal.
+
+**Efecto de un choque.** Una caída del precio no se recupera por sí sola, lo cual es coherente con un mercado en el que los precios no tienen un nivel al que regresen.
+
+### Serie 3 · Costo
+
+**Serie 3: d = 1.** El costo por tonelada es integrado de orden 1. Lo estacionario es el cambio mensual del costo.
+
+**Efecto de un choque.** Un aumento del costo, por ejemplo del combustible, se queda: para fijar la ley de corte, el último costo observado pesa mucho más que la tendencia histórica.
+
+:::
 
 ## La constante θ₀
 
@@ -366,6 +439,10 @@ Su error estándar no es $\sqrt{\hat\gamma_0/n}$, porque las $W_t$ están autoco
 $$S_{\bar W} = \sqrt{\frac{\hat\gamma_0}{n}\left(1 + 2r_1 + 2r_2 + \dots + 2r_K\right)},$$
 donde $K$ es el último rezago en que la ACF de $W_t$ es distinta de cero. $K$ se toma como el último de los primeros seis rezagos que sale de las bandas de Bartlett (`elegir_K()`): K = `r R1$K_sw` en la serie 1, `r R2$K_sw` en la serie 2 y `r R3$K_sw` en la serie 3.
 
+::: {.panel-tabset group="serie"}
+
+### Serie 1 · Estéril
+
 **Serie 1** ($W_t = \nabla^2 Z_t$):
 
 ```{r s4d-1, results = "asis"}
@@ -373,6 +450,8 @@ cat(texto_sw(R1$sw, "\\nabla^2 Z_t", "el cambio medio del ritmo de depósito de 
 ```
 
 $\theta_0 = 0$: el ritmo de depósito no tiene una aceleración determinista. Una constante en un modelo con d = 2 equivaldría a una tendencia cuadrática en el inventario, que la evidencia no respalda.
+
+### Serie 2 · Acción
 
 **Serie 2** ($W_t = \nabla \ln Z_t$):
 
@@ -382,6 +461,8 @@ cat(texto_sw(R2$sw, "\\nabla \\ln Z_t", "el rendimiento logarítmico medio por s
 
 $\bar W$ = `r formatC(R2$sw$media, format = "f", digits = 5, decimal.mark = ",")` significa que el precio creció en promedio un `r f2(100 * R2$sw$media)` % por semana entre 2022 y 2026, equivalente a un factor de `r f2(exp(52 * R2$sw$media))` por año ($e^{52\bar W}$). Si el modelo final es una caminata aleatoria con deriva, $\theta_0 = \mu_W$ es directamente esa deriva semanal.
 
+### Serie 3 · Costo
+
 **Serie 3** ($W_t = \nabla Z_t$):
 
 ```{r s4d-3, results = "asis"}
@@ -389,6 +470,8 @@ cat(texto_sw(R3$sw, "\\nabla Z_t", "el aumento medio del costo por mes, en USD/t
 ```
 
 El costo directo sube en promedio `r f3(R3$sw$media)` USD/t por mes, cerca de `r f2(12 * R3$sw$media)` USD/t por año. Un pronóstico que ignorara esa deriva subestimaría el costo del mes siguiente en unos `r f3(R3$sw$media)` USD/t, y por la regla del contexto eso equivale a cerca de `r f2(1.1 * R3$sw$media)` millones de dólares de mineral mal clasificado en el mes.
+
+### Las tres series
 
 **Sensibilidad a K.** La decisión no cambia con ningún $K$ entre 0 y 6 en ninguna de las tres series:
 
@@ -407,6 +490,8 @@ tabla(w2, caption = sprintf("Estadístico t de la media de W_t según K; valores
                             f3(R1$sw$cv), f3(R2$sw$cv), f3(R3$sw$cv)), row.names = FALSE)
 ```
 
+:::
+
 # Identificación
 
 Sea $W_t$ la serie estacionaria que resulta de las secciones 3 y 4: $W_t = \nabla^2 Z_t$ en la serie 1 (n = `r length(R1$W)`), $\nabla \ln Z_t$ en la serie 2 (n = `r length(R2$W)`) y $\nabla Z_t$ en la serie 3 (n = `r length(R3$W)`). El código está en `R/03-identificacion.R`.
@@ -423,14 +508,6 @@ Sea $W_t$ la serie estacionaria que resulta de las secciones 3 y 4: $W_t = \nabl
 
 **EACF.** La tabla EACF (Tsay y Tiao, 1984) se calcula con una implementación propia en R base, `eacf_propia()`, con AR hasta 7 y MA hasta 13. Para cada orden AR $k$, la $j$-ésima regresión iterada da coeficientes AR con los que se forma el residuo extendido $z_t - \sum_i \hat\phi^{(j)}_{k,i} z_{t-i}$. Si el proceso es ARMA(p, q) y $k \ge p$, ese residuo se comporta como un MA(q). Los coeficientes de cada iteración se obtienen de los de la anterior con la recursión de Tsay y Tiao, a partir de los AR(k) por mínimos cuadrados. La celda se marca **x** si la autocorrelación del residuo extendido supera $2/\sqrt{n-k-q-1}$. Un ARMA(p, q) deja un triángulo de **o** con vértice en (p, q).
 
-```{r s5a-verif}
-ve <- data.frame(Serie = 1:3,
-                 `Máx. diferencia en valores` = sapply(resultados, function(r) formatC(r$eacf_verif$max_dif_valores, format = "e", digits = 1)),
-                 `Símbolos iguales` = sapply(resultados, function(r) ifelse(r$eacf_verif$simbolos_iguales, "sí", "no")),
-                 check.names = FALSE)
-tabla(ve, caption = "Verificación de la EACF propia contra TSA::eacf(W, ar.max = 7, ma.max = 13).", row.names = FALSE)
-```
-
 ```{r s5-eacf-fun}
 mostrar_eacf <- function(r) {
   s <- r$eacf$simbolo
@@ -441,7 +518,9 @@ mostrar_eacf <- function(r) {
 }
 ```
 
-### Serie 1: W = ∇²Z
+::: {.panel-tabset group="serie"}
+
+### Serie 1 · Estéril
 
 ```{r s5a-1, fig.width = 10, fig.height = 4.2, fig.cap = sprintf("Serie 1: ACF y PACF de ∇²Z, n = %d, m = %d.", length(R1$W), R1$m)}
 graficar_acf_pacf(R1$W, R1$m, R1$meta, R1$etiqueta_w)
@@ -456,7 +535,7 @@ mostrar_eacf(R1)
 - **Por qué no se distinguen.** Con $\rho_1 \approx 0{,}38$, un MA(1) tendría $\phi_{22} = -\rho_1^2/(1-\rho_1^2) \approx -0{,}17$, y un AR(1) tendría $\rho_2 = \phi^2 \approx 0{,}15$. Ambos valores están por debajo de la banda (≈ 0,20 con n = 94), así que la muestra no puede separar las dos formas.
 - **EACF.** La fila 0 tiene **o** en MA 1 a 4, con una **x** aislada en MA 5 (el $r_6$ de la ACF). La fila 2 es toda **o** desde MA 0, y el triángulo de **o** más limpio arranca en (1, 1) y (2, 0).
 
-### Serie 2: W = ∇ln Z
+### Serie 2 · Acción
 
 ```{r s5a-2, fig.width = 10, fig.height = 4.2, fig.cap = sprintf("Serie 2: ACF y PACF de ∇ln Z, n = %d, m = %d.", length(R2$W), R2$m)}
 graficar_acf_pacf(R2$W, R2$m, R2$meta, R2$etiqueta_w)
@@ -470,7 +549,7 @@ mostrar_eacf(R2)
 - **EACF.** La fila 0 es toda **o**, de modo que el vértice está en (0, 0).
 - **Lectura.** El rendimiento semanal se comporta como ruido blanco: $\ln Z_t$ es una caminata aleatoria con deriva.
 
-### Serie 3: W = ∇Z
+### Serie 3 · Costo
 
 ```{r s5a-3, fig.width = 10, fig.height = 4.2, fig.cap = sprintf("Serie 3: ACF y PACF de ∇Z, n = %d, m = %d.", length(R3$W), R3$m)}
 graficar_acf_pacf(R3$W, R3$m, R3$meta, R3$etiqueta_w)
@@ -484,6 +563,18 @@ mostrar_eacf(R3)
 - **PACF.** $\hat\phi_{22}$ = `r f3(R3$fm$phi_kk[2])` y $\hat\phi_{33}$ = `r f3(R3$fm$phi_kk[3])` salen de la banda, y $\hat\phi_{44}$ = `r f3(R3$fm$phi_kk[4])` ya es prácticamente cero. La PACF se corta después de 3, lo que corresponde a un AR(3).
 - **EACF.** La fila 0 tiene **x** en MA 1 y 2, y desde MA 3 es **o** (con una **x** aislada en MA 12). El vértice más claro está en (0, 3). La fila 3 tiene **o** en MA 0 y 1, pero una **x** en MA 2, así que el triángulo del AR(3) no está limpio. Los triángulos que arrancan en (4, 1) y (2, 3) son menos parsimoniosos.
 
+### Verificación
+
+```{r s5a-verif}
+ve <- data.frame(Serie = 1:3,
+                 `Máx. diferencia en valores` = sapply(resultados, function(r) formatC(r$eacf_verif$max_dif_valores, format = "e", digits = 1)),
+                 `Símbolos iguales` = sapply(resultados, function(r) ifelse(r$eacf_verif$simbolos_iguales, "sí", "no")),
+                 check.names = FALSE)
+tabla(ve, caption = "Verificación de la EACF propia contra TSA::eacf(W, ar.max = 7, ma.max = 13).", row.names = FALSE)
+```
+
+:::
+
 ## Modelos candidatos
 
 Las formas teóricas que se usan son las siguientes:
@@ -493,6 +584,29 @@ Las formas teóricas que se usan son las siguientes:
 - **ARMA(p, q):** las dos decaen a partir de $q - p$ y $p - q$; el vértice está en (p, q).
 
 Con muestras de este tamaño, "decae" y "se corta" se confunden cuando los valores siguientes son menores que las bandas. Por eso se lleva más de un candidato y el AIC, el SBC y la validación de las secciones 6 y 7 deciden.
+
+::: {.panel-tabset group="serie"}
+
+### Serie 1 · Estéril
+
+**Serie 1.** Se llevan **ARIMA(0,2,1)** y **ARIMA(1,2,0)**, sin constante. Las dos formas son compatibles con lo observado: un único valor importante en la ACF y en la PACF, y nada más fuera de las bandas que corresponden. Se agrega **ARIMA(1,2,1)** porque la EACF marca (1, 1). Se descartan:
+
+- **Órdenes de 2 o más:** $r_2$ y $\hat\phi_{22}$ son pequeños.
+- **Términos en el rezago 6:** $r_6$ y $\hat\phi_{66}$ están solos y al borde, sin ninguna lectura física. No hay estacionalidad y seis trimestres no son un ciclo del plan de minado.
+- **Constante:** la sección 4.4 no la respalda.
+
+### Serie 2 · Acción
+
+**Serie 2.** El candidato principal es **ARIMA(0,1,0) con constante**, la caminata aleatoria con deriva para $\ln Z_t$, que reúne las tres piezas: ACF, PACF y vértice (0, 0). Como la sección pide más de un candidato, se llevan también **ARIMA(1,1,0)** y **ARIMA(0,1,1)** con constante. Sirven para verificar que el término adicional no es significativo y anticipan el sobreajuste de la sección 7. Los valores al borde en los rezagos 11 y 22 no justifican un término en esos rezagos, por la razón dicha arriba.
+
+### Serie 3 · Costo
+
+**Serie 3.** Se llevan **ARIMA(0,1,3)** (ACF que se corta tras 3, con vértice (0, 3) en la EACF) y **ARIMA(3,1,0)** (PACF que se corta tras 3), ambos con constante. La EACF favorece el MA(3), porque el triángulo del AR(3) tiene una **x** en (3, 2). En el MA(3) se espera $\hat\theta_1$ pequeño, porque $r_1$ lo es; aun así se estima completo, porque el curso no usa modelos con coeficientes restringidos a cero. Se descartan:
+
+- **Órdenes de 1 o 2:** dejarían fuera $r_3$ y $\hat\phi_{33}$, que son claramente distintos de cero.
+- **Mixtos (2, 3) y (4, 1):** tienen cinco coeficientes, frente a tres de los principales, y ninguna pieza los pide antes que a los candidatos simples.
+
+### Las tres series
 
 ```{r s5b-tabla}
 cand <- data.frame(
@@ -512,23 +626,333 @@ cand <- data.frame(
 tabla(cand, caption = "Modelos candidatos de cada serie para la sección 6 (en la notación ARIMA(p, d, q) de g(Z_t)).", row.names = FALSE)
 ```
 
-**Serie 1.** Se llevan **ARIMA(0,2,1)** y **ARIMA(1,2,0)**, sin constante. Las dos formas son compatibles con lo observado: un único valor importante en la ACF y en la PACF, y nada más fuera de las bandas que corresponden. Se agrega **ARIMA(1,2,1)** porque la EACF marca (1, 1). Se descartan:
-
-- **Órdenes de 2 o más:** $r_2$ y $\hat\phi_{22}$ son pequeños.
-- **Términos en el rezago 6:** $r_6$ y $\hat\phi_{66}$ están solos y al borde, sin ninguna lectura física. No hay estacionalidad y seis trimestres no son un ciclo del plan de minado.
-- **Constante:** la sección 4.4 no la respalda.
-
-**Serie 2.** El candidato principal es **ARIMA(0,1,0) con constante**, la caminata aleatoria con deriva para $\ln Z_t$, que reúne las tres piezas: ACF, PACF y vértice (0, 0). Como la sección pide más de un candidato, se llevan también **ARIMA(1,1,0)** y **ARIMA(0,1,1)** con constante. Sirven para verificar que el término adicional no es significativo y anticipan el sobreajuste de la sección 7. Los valores al borde en los rezagos 11 y 22 no justifican un término en esos rezagos, por la razón dicha arriba.
-
-**Serie 3.** Se llevan **ARIMA(0,1,3)** (ACF que se corta tras 3, con vértice (0, 3) en la EACF) y **ARIMA(3,1,0)** (PACF que se corta tras 3), ambos con constante. La EACF favorece el MA(3), porque el triángulo del AR(3) tiene una **x** en (3, 2). En el MA(3) se espera $\hat\theta_1$ pequeño, porque $r_1$ lo es; aun así se estima completo, porque el curso no usa modelos con coeficientes restringidos a cero. Se descartan:
-
-- **Órdenes de 1 o 2:** dejarían fuera $r_3$ y $\hat\phi_{33}$, que son claramente distintos de cero.
-- **Mixtos (2, 3) y (4, 1):** tienen cinco coeficientes, frente a tres de los principales, y ninguna pieza los pide antes que a los candidatos simples.
+:::
 
 # Estimación y selección
 
-*Pendiente: Persona 3.*
+## Estimación por máxima verosimilitud exacta
+
+::: {.panel-tabset group="serie"}
+
+Estimar cada candidato por Máxima verosimilitud exacta (ML).
+
+```{r s6a-fun}
+nombre_param <- function(x) {
+  x <- sub("^phi(\\d+)$", "$\\\\phi_{\\1}$", x)
+  x <- sub("^theta(\\d+)$", "$\\\\theta_{\\1}$", x)
+  sub("^mu$", "$\\\\mu_W$", x)
+}
+mostrar_6a <- function(r, nombre_g) {
+  for (a in r$candidatos) {
+    b <- a$coeficientes
+    t6 <- data.frame(Parametro = nombre_param(b$parametro), Estimado = f2(b$estimado, 4),
+                     ee = f2(b$ee, 4),
+                     IC = sprintf("[%s; %s]", f2(b$ic_inf, 4), f2(b$ic_sup, 4)))
+    if (!is.null(a$theta0) && a$orden[1] > 0) {
+      t0 <- a$theta0
+      t6 <- rbind(t6, data.frame(Parametro = "$\\theta_0 = \\mu_W\\,\\phi(1)$",
+                                 Estimado = f2(t0$estimado, 4), ee = f2(t0$ee, 4),
+                                 IC = sprintf("[%s; %s]", f2(t0$estimado - 1.96 * t0$ee, 4),
+                                              f2(t0$estimado + 1.96 * t0$ee, 4))))
+    }
+    names(t6) <- c("Parámetro", "Estimado", "Error estándar", "IC 95 %")
+    cat("\n\n**", a$etiqueta, "**\n\n", sep = "")
+    cat(tabla(t6, row.names = FALSE, align = "lccc",
+              caption = sprintf("Serie %d, %s: máxima verosimilitud exacta, n = %d.",
+                                r$meta$serie, a$etiqueta, a$n)), sep = "\n")
+    cat("\n\n$$", ecuacion_modelo(a, nombre_g), "$$\n\n", sep = "")
+    cat(sprintf("$\\hat\\sigma^2_a$ = %s; log-verosimilitud = %s.\n\n",
+                formatC(a$sigma2, format = "g", digits = 4, decimal.mark = ","), f2(a$loglik, 2)))
+  }
+}
+```
+
+### Serie 1 · Estéril
+
+
+```{r s6a-1, results = "asis"}
+mostrar_6a(R1, "Z_t")
+```
+
+Dada la evidencia de cada una de las tres propuestas ARIMA, se observa que la varianza estimada del ruido blanco ($\hat{\sigma}_a^2$) en los modelos es casi igual, diferenciándose por apenas unas millonésimas: $\hat{\sigma}_a^2 = 0.001424$ para los modelos ARIMA(0,2,1) y ARIMA(1,2,0), y $\hat{\sigma}_a^2 = 0.001412$ para el ARIMA(1,2,1). Así, el modelo con estimación más precisa de su parámetro es el ARIMA(0,2,1), con un error estándar de $\text{EE} = 0.0864$ (y un intervalo de confianza del 95% que no incluye el cero), lo que lo respalda como candidato frente a los demás antes de la selección final por criterios de información. 
+
+### Serie 2 · Acción
+
+```{r s6a-2, results = "asis"}
+mostrar_6a(R2, "\\ln Z_t")
+
+```
+
+Se observa que los tres modelos candidatos difieren por muy poco en la varianza estimada del ruido blanco, manteniéndose alrededor de $\hat{\sigma}_a^2 \approx 0.000856$. El error estándar indica qué tan precisas son las estimaciones: para la constante ($\hat{\mu}_W = 0.0069$), su error estándar se mantiene estable en $\text{EE} = 0.0021$ en los tres modelos y su intervalo de confianza al 95% excluye el cero, confirmando su significancia; en cambio, los coeficientes $\hat{\phi}_1 = 0.0289$ ($\text{EE} = 0.0708$) y $\hat{\theta}_1 = -0.0324$ ($\text{EE} = 0.0749$) incluyen el cero en sus intervalos de confianza, por lo que no resultan significativos. La selección definitiva entre los candidatos se formaliza mediante los criterios de información. 
+
+### Serie 3 · Costo
+
+```{r s6a-3, results = "asis"}
+mostrar_6a(R3, "Z_t")
+```
+
+La diferencia entre los dos modelos propuestos es pequeña en la varianza estimada del ruido blanco ($\hat{\sigma}_a^2$), siendo ligeramente menor en el ARIMA(3,1,0) ($\hat{\sigma}_a^2 = 0.2338$) que en el ARIMA(0,1,3) ($\hat{\sigma}_a^2 = 0.2452$). Se comparan un proceso de promedio móvil de orden $q=3$ y uno autorregresivo de orden $p=3$, ambos con constante significativa: en el ARIMA(3,1,0) todos los parámetros ($\hat{\phi}_1, \hat{\phi}_2, \hat{\phi}_3$) tienen errores estándar bajos e intervalos de confianza al 95% que excluyen el cero, mientras que en el ARIMA(0,1,3) los coeficientes $\hat{\theta}_1$ y $\hat{\theta}_3$ incluyen el cero en sus intervalos y no resultan significativos. Para formalizar la selección del mejor modelo se revisan los criterios de información.
+
+:::
+
+## Máxima verosimilitud condicional frente a exacta
+```{r s6b-fun}
+fnum <- function(x, par) ifelse(par == "sigma2", formatC(x, format = "g", digits = 4, decimal.mark = ","), f2(x, 4))
+mostrar_6b <- function(r) {
+  mc <- r$ml_css
+  tb <- mc$tabla
+  t6 <- data.frame(Parametro = ifelse(tb$parametro == "sigma2", "$\\sigma^2_a$", nombre_param(tb$parametro)),
+                   ML = fnum(tb$ML, tb$parametro), ee_ML = ifelse(is.na(tb$ee_ML), "", f2(tb$ee_ML, 4)),
+                   CSS = fnum(tb$CSS, tb$parametro), ee_CSS = ifelse(is.na(tb$ee_CSS), "", f2(tb$ee_CSS, 4)),
+                   Dif = formatC(tb$diferencia, format = "e", digits = 2, decimal.mark = ","),
+                   Dif_ee = ifelse(is.na(tb$diferencia_en_ee), "", f2(tb$diferencia_en_ee, 3)))
+  names(t6) <- c("Parámetro", "ML exacta", "ee (ML)", "CSS", "ee (CSS)", "CSS − ML", "(CSS − ML) / ee")
+  cat(tabla(t6, row.names = FALSE, align = "lcccccc",
+            caption = sprintf("Serie %d, %s: máxima verosimilitud exacta (ML) y condicional (CSS), n = %d.",
+                              r$meta$serie, r$modelo$etiqueta, mc$n)), sep = "\n")
+  rr <- raices_modelo(mc$ml)
+  txt_raices <- if (nrow(rr) == 0) "el modelo no tiene parte AR ni MA, de modo que no hay raíces" else
+    paste(sprintf("módulo mínimo de las raíces de %s = %s", unique(rr$polinomio),
+                  sapply(unique(rr$polinomio), function(pl) f2(min(rr$modulo[rr$polinomio == pl]), 3))),
+          collapse = "; ")
+  cat(sprintf("\n\nTamaño de la serie que entra en la verosimilitud: n = %d; %s.\n\n", mc$n, txt_raices))
+}
+
+```
+
+
+::: {.panel-tabset group="serie"}
+
+
+### Serie 1 · Estéril
+
+```{r s6b-1, results = "asis"}
+mostrar_6b(R1)
+```
+
+Para el modelo elegido ARIMA(0,2,1) sin constante, se observa que ambos métodos estiman los parámetros casi igual: para $\hat{\theta}_1$, la máxima verosimilitud exacta da un valor de $-0.3903$ y el método CSS da $-0.3899$, una diferencia mínima de $0.00037$ (apenas $0.004$ veces su error estándar). Para la varianza del ruido blanco $\hat{\sigma}_a^2$, el resultado es prácticamente idéntico en ambos métodos ($\hat{\sigma}_a^2 = 0.001424$ en ML frente a $0.001426$ en CSS). Esta coincidencia entre CSS y ML exacta, aun con una muestra moderada de $n = 94$, se explica porque la raíz de $\hat{\theta}(B)$ tiene módulo $2.562$, muy lejos del círculo unitario, por lo que el supuesto de choque inicial nulo en CSS ($a_0 = 0$) se disipa rápidamente sin sesgar la estimación.
+
+### Serie 2 · Acción
+
+```{r s6b-2, results = "asis"}
+mostrar_6b(R2)
+```
+
+Para el modelo elegido ARIMA(0,1,0) con constante ($n = 199$), no se tiene parte autorregresiva (AR) ni de medias móviles (MA). Ambos métodos estiman exactamente igual los parámetros ($\hat{\mu}_W = 0.0069$ con $\text{EE} = 0.0021$, y $\hat{\sigma}_a^2 = 0.0008564$), con diferencia nula ($\text{CSS} - \text{ML} = 0$). Esto ocurre porque, al no haber parámetros AR ni MA, el modelo carece de raíces y no requiere supuestos sobre condiciones iniciales, haciendo que la verosimilitud condicional y la exacta coincidan por completo.
+ 
+### Serie 3 · Costo
+
+```{r s6b-3, results = "asis"}
+mostrar_6b(R3)
+```
+
+Para el modelo elegido ARIMA(3,1,0) con constante ($n = 143$), cada parámetro difiere muy poco entre un método y otro, con diferencias del orden de $10^{-3}$ a $10^{-4}$ (siendo la mayor de $0.0059$ en $\hat{\phi}_3$, equivalente a apenas $0.073$ veces su error estándar) y una varianza residual casi idéntica ($\hat{\sigma}_a^2 = 0.2338$ en ML frente a $0.2385$ en CSS). Al igual que en la primera serie, CSS y ML exacta coinciden estrechamente porque el tamaño de muestra es holgado ($n = 143$) y las raíces de $\hat{\phi}(B)$ tienen un módulo mínimo de $1.387$, lo suficientemente lejos del círculo unitario. 
+
+:::
+
+## Comparación de candidatos por AIC y SBC
+
+```{r s6c-fun}
+mostrar_6c <- function(r) {
+  cr <- r$criterios
+  marca <- function(x) ifelse(x == min(x), paste(f2(x, 2), "←"), f2(x, 2))
+  t6 <- data.frame(Modelo = cr$modelo, p = cr$p, q = cr$q, M = cr$M,
+                   inicio = cr$inicio, N = cr$N,
+                   S = formatC(cr$S, format = "g", digits = 5, decimal.mark = ","),
+                   s2 = formatC(cr$sigma2, format = "g", digits = 5, decimal.mark = ","),
+                   AIC = marca(cr$AIC), SBC = marca(cr$SBC))
+  names(t6) <- c("Modelo", "p", "q", "M", "t inicial", "N", "$S_*$", "$\\hat\\sigma^2_a = S_*/N$", "AIC", "SBC")
+  cat(tabla(t6, row.names = FALSE, align = "lccccccccc",
+            caption = sprintf("Serie %d: AIC y SBC de los candidatos con la regla del curso (muestra común de N = %d residuos).",
+                              r$meta$serie, cr$N[1])), sep = "\n")
+  cat(sprintf("\n\nModelo con menor AIC: %s. Modelo con menor SBC: %s.\n\n",
+              cr$modelo[which.min(cr$AIC)], cr$modelo[which.min(cr$SBC)]))
+}
+
+```
+
+Aplicando la regla del curso sobre una muestra común de residuos para garantizar la comparabilidad, ambos criterios de información (AIC y SBC) coinciden en la selección para las tres series: para la Serie 1 ($N = 93$), el mejor modelo es el ARIMA(0,2,1) sin constante con $AIC = -607.15$ y $SBC = -604.62$; para la Serie 2 ($N = 198$), el mejor modelo es el ARIMA(0,1,0) con constante con $AIC = -1395.90$ y $SBC = -1392.62$; y para la Serie 3 ($N = 140$), el mejor modelo es el ARIMA(3,1,0) con constante con $AIC = -192.68$ y $SBC = -180.91$.   
+
+::: {.panel-tabset group="serie"}
+
+### Serie 1 · Estéril
+
+```{r s6c-1, results = "asis"}
+mostrar_6c(R1)
+```
+
+### Serie 2 · Acción
+
+```{r s6c-2, results = "asis"}
+mostrar_6c(R2)
+```
+
+### Serie 3 · Costo
+
+```{r s6c-3, results = "asis"}
+mostrar_6c(R3)
+```
+
+:::
+
+## Selección automática como contraste
+
+
+La selección automática se usa solo como contraste, después de la identificación propia. Se corre `forecast::auto.arima()` sobre $g(Z_t)$, la serie ya transformada con el $\lambda$ elegido en la sección 3, con estos argumentos:
+
+```{r s6d-args, results = "asis"}
+cat("`", R1$auto$argumentos, "`\n", sep = "")
+```
+
+Con `d = NA`, la función decide el número de diferencias con una prueba de raíz unitaria, la KPSS por defecto (`test = "kpss"`), cuya hipótesis nula es la **estacionariedad**, al contrario de la de Dickey y Fuller. Después compara los órdenes $(p, q)$ con el AICc (`ic = "aicc"`), el AIC corregido para muestras pequeñas. Con `stepwise = FALSE` y `approximation = FALSE`, recorre todos los órdenes hasta `max.p` y `max.q` con la verosimilitud exacta, en lugar de una búsqueda por pasos. Se reporta también cuántas diferencias propone `forecast::ndiffs()` con la KPSS y con la ADF.
+
+```{r s6d-fun}
+mostrar_6d <- function(r) {
+  au <- r$auto
+  cf <- au$modelo$coef
+  coef_txt <- if (length(cf) == 0) "ninguno" else
+    paste(sprintf("%s = %s", names(cf), f2(cf, 4)), collapse = "; ")
+  t6 <- data.frame(
+    Concepto = c("Modelo elegido (secciones 5 y 6)", "Modelo de auto.arima()",
+                 "¿Coinciden?", "Diferencias según ndiffs(test = \"kpss\")",
+                 "Diferencias según ndiffs(test = \"adf\")",
+                 "Coeficientes de auto.arima() (convención de R)", "AICc de auto.arima()"),
+    Valor = c(r$modelo$etiqueta, au$etiqueta,
+              ifelse(identical(as.numeric(au$orden), as.numeric(r$modelo$orden)) &&
+                       au$deriva == r$modelo$constante, "sí", "no"),
+              au$ndiffs_kpss, au$ndiffs_adf, coef_txt, f2(au$modelo$aicc, 2)))
+  cat(tabla(t6, row.names = FALSE, align = "ll",
+            caption = sprintf("Serie %d: contraste con la selección automática.", r$meta$serie)), sep = "\n")
+}
+```
+::: {.panel-tabset group="serie"}
+
+### Serie 1 · Estéril
+
+```{r s6d-1, results = "asis"}
+mostrar_6d(R1)
+```
+
+### Serie 2 · Acción
+
+```{r s6d-2, results = "asis"}
+mostrar_6d(R2)
+```
+
+### Serie 3 · Costo
+
+```{r s6d-3, results = "asis"}
+mostrar_6d(R3)
+```
+
+:::
 
 # Validación del modelo
 
-*Pendiente: Persona 3.*
+## Raíces de los polinomios AR y MA
+
+::: {.panel-tabset group="serie"}
+
+### Serie 1 · Estéril
+
+*Pendiente.*
+
+### Serie 2 · Acción
+
+*Pendiente.*
+
+### Serie 3 · Costo
+
+*Pendiente.*
+
+:::
+
+## Prueba t del último coeficiente y correlaciones de los estimadores
+
+::: {.panel-tabset group="serie"}
+
+### Serie 1 · Estéril
+
+*Pendiente.*
+
+### Serie 2 · Acción
+
+*Pendiente.*
+
+### Serie 3 · Costo
+
+*Pendiente.*
+
+:::
+
+## Residuos y prueba de Ljung–Box
+
+::: {.panel-tabset group="serie"}
+
+### Serie 1 · Estéril
+
+*Pendiente.*
+
+### Serie 2 · Acción
+
+*Pendiente.*
+
+### Serie 3 · Costo
+
+*Pendiente.*
+
+:::
+
+## Normalidad de los residuos
+
+::: {.panel-tabset group="serie"}
+
+### Serie 1 · Estéril
+
+*Pendiente.*
+
+### Serie 2 · Acción
+
+*Pendiente.*
+
+### Serie 3 · Costo
+
+*Pendiente.*
+
+:::
+
+## Sobreajuste
+
+::: {.panel-tabset group="serie"}
+
+### Serie 1 · Estéril
+
+*Pendiente.*
+
+### Serie 2 · Acción
+
+*Pendiente.*
+
+### Serie 3 · Costo
+
+*Pendiente.*
+
+:::
+
+## El ciclo completo
+
+::: {.panel-tabset group="serie"}
+
+### Serie 1 · Estéril
+
+*Pendiente.*
+
+### Serie 2 · Acción
+
+*Pendiente.*
+
+### Serie 3 · Costo
+
+*Pendiente.*
+
+:::

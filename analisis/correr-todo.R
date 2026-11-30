@@ -6,11 +6,6 @@ if (!file.exists("datos/STMSYJ-serie-1.csv"))
 for (f in sort(list.files("R", pattern = "\\.R$", full.names = TRUE))) source(f, encoding = "UTF-8")
 dir.create("figs", showWarnings = FALSE)
 
-# serie 1 (trimestral, T = 96): 8 trimestres = 2 años  -> tiene 12 bloques
-
-# serie 2 (semanal, T = 200):  10 semanas              -> tiene 20 bloques
-
-# serie 3 (mensual, T = 144):  12 meses = 1 año        -> tiene 12 bloques
 
 k_bloque <- c(8, 10, 12)
 k_sensibilidad <- list(c(6, 8, 12), c(8, 10, 20), c(8, 12, 18))
@@ -19,6 +14,18 @@ tipos_df <- list(c("trend", "drift", "none"), c("trend", "drift", "none"),
                  c("trend", "drift", "none"))
 etiquetas_g <- c("Z", "ln Z", "Z")
 unidades_g <- c("Mt", "ln(COP)", "USD/t")
+
+# Candidatos de la sección 5.2, como c(p, d, q) de g(Z_t)
+candidatos <- list(
+  list(c(0, 2, 1), c(1, 2, 0), c(1, 2, 1)),
+  list(c(0, 1, 0), c(1, 1, 0), c(0, 1, 1)),
+  list(c(0, 1, 3), c(3, 1, 0))
+)
+# Modelo elegido de cada serie (posición en la lista de candidatos). NA = el de menor SBC.
+# Si el equipo elige otro al comparar AIC, SBC y validación, se fija aquí.
+elegido_fijo <- c(NA, NA, NA)
+# Rezagos para la prueba de Ljung y Box en la tabla de sensibilidad
+m_lb_sens <- c(6, 12, 18, 24)
 
 resultados <- vector("list", 3)
 
@@ -83,6 +90,31 @@ for (i in 1:3) {
   r$etiqueta_w <- etiqueta_w
   guardar_png(paste0(pref, "acf-pacf-W.png"), graficar_acf_pacf(r$W, r$m, meta, etiqueta_w), 10, 4.2)
   
+  # ---- Sección 6: estimación y selección
+  lam <- r$lambda$lambda
+  r$candidatos <- ajustar_candidatos(z, candidatos[[i]], lam, r$constante, metodo = "ML")
+  r$criterios <- criterios(r$candidatos)
+  r$elegido <- if (is.na(elegido_fijo[i])) which.min(r$criterios$SBC) else elegido_fijo[i]
+  r$modelo <- r$candidatos[[r$elegido]]
+  r$ml_css <- comparar_metodos(z, r$modelo$orden, lam, r$constante)
+  r$verif_css <- do.call(rbind, lapply(candidatos[[i]], function(o)
+    cbind(modelo = etiqueta_modelo(o, r$constante), verificar_css(z, o, lam, r$constante))))
+  r$auto <- contraste_auto(z, lam)
+  
+  # ---- Sección 7: validación del modelo elegido
+  p_el <- r$modelo$orden[1]; q_el <- r$modelo$orden[3]
+  e_el <- r$modelo$residuos
+  r$raices <- raices_modelo(r$modelo)
+  r$ultimo_coef <- prueba_ultimo_coef(r$modelo)
+  r$correlaciones <- correlaciones_estimadores(r$modelo)
+  r$lb <- ljung_box(e_el, r$m, p_el, q_el)
+  r$lb_sens <- ljung_box_varios(e_el, m_lb_sens, p_el, q_el)
+  r$verif_lb <- do.call(rbind, lapply(r$candidatos, function(a)
+    cbind(modelo = a$etiqueta, verificar_ljung_box(a$residuos, r$m, a$orden[1], a$orden[3]))))
+  r$normalidad <- normalidad(e_el)
+  r$sobreajuste <- sobreajuste(z, r$modelo)
+  r$ciclo <- resumen_validacion(r$candidatos, r$m)
+  guardar_png(paste0(pref, "residuos.png"), graficar_residuos(r$modelo, x$fecha, meta, r$m), 9, 7)
   
   resultados[[i]] <- r
 }
@@ -92,6 +124,16 @@ print(do.call(rbind, lapply(resultados, function(r) data.frame(
   serie = r$meta$serie, lambda_hat = round(r$perfil$lambda_hat, 3),
   ic_inf = round(r$perfil$ic[1], 3), ic_sup = round(r$perfil$ic[2], 3),
   lambda_elegido = r$lambda$lambda, pendiente_sd = round(r$sd_nivel$pendiente, 3)))))
+
+# Resumen de resultados para el README: una fila por serie
+resumen <- do.call(rbind, lapply(resultados, function(r) {
+  cr <- r$criterios[r$elegido, ]
+  data.frame(serie = r$meta$serie, lambda = r$lambda$lambda, d = r$d,
+             constante = ifelse(r$constante, "sí", "no"), modelo = r$modelo$etiqueta,
+             sigma2 = signif(r$modelo$sigma2, 4), AIC = round(cr$AIC, 2), SBC = round(cr$SBC, 2),
+             p_LjungBox = round(r$lb$valor_p, 4))
+}))
+print(resumen)
 
 writeLines(utils::capture.output(utils::sessionInfo()), "sesion-info.txt")
 message("Tiempo de ejecución: ", round(difftime(Sys.time(), t_inicio, units = "secs"), 1), " s")
