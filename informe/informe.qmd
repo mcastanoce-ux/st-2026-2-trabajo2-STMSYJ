@@ -632,9 +632,7 @@ tabla(cand, caption = "Modelos candidatos de cada serie para la sección 6 (en l
 
 ## Estimación por máxima verosimilitud exacta
 
-::: {.panel-tabset group="serie"}
-
-Estimar cada candidato por Máxima verosimilitud exacta (ML).
+Cada candidato se estima por máxima verosimilitud exacta (ML).
 
 ```{r s6a-fun}
 nombre_param <- function(x) {
@@ -667,8 +665,9 @@ mostrar_6a <- function(r, nombre_g) {
 }
 ```
 
-### Serie 1 · Estéril
+::: {.panel-tabset group="serie"}
 
+### Serie 1 · Estéril
 
 ```{r s6a-1, results = "asis"}
 mostrar_6a(R1, "Z_t")
@@ -851,108 +850,405 @@ mostrar_6d(R3)
 
 ## Raíces de los polinomios AR y MA
 
+Para el modelo elegido de cada serie se calculan las raíces de $\hat\phi(B) = 1 - \hat\phi_1 B - \dots - \hat\phi_p B^p$ y de $\hat\theta(B) = 1 - \hat\theta_1 B - \dots - \hat\theta_q B^q$ con `polyroot()` (`raices_modelo()` en `R/05-validacion.R`). 
+
+
+El modelo es estacionario si todas las raíces de $\hat{\phi}(B)$ tienen módulo mayor que 1, e invertible si todas las de $\hat{\theta}(B)$ lo tienen. Para la primera serie, ARIMA(0,2,1) sin constante, la raíz de $\hat{\theta}(B)$ tiene módulo $\vert{}B\vert{} = 2.5624 > 1$; por tanto, el proceso diferenciado es estacionario de forma trivial (sin parte AR) e invertible, y al estar su raíz lejos de 1 se descarta sobrediferenciación. Para la segunda serie, ARIMA(0,1,0) con constante, al no tener parte autorregresiva (AR) ni de medias móviles (MA), se cumple que es estacionaria e invertible de forma trivial. Para la tercera serie, ARIMA(3,1,0) con constante, su polinomio $\hat{\phi}(B)$ tiene tres raíces con módulos mayores que 1 ($1.3869$, $1.3869$ y $1.7976$), por lo que es estacionaria (sin indicios de subdiferenciación al estar lejos de 1) e invertible por trivialidad al carecer de parte MA.
+
+```{r s7a-fun}
+poli_txt <- function(coef, letra) {
+  if (length(coef) == 0) return(NULL)
+  t <- vapply(seq_along(coef), function(j)
+    sprintf("%s %s B%s", if (coef[j] >= 0) "-" else "+",
+            formatC(abs(coef[j]), format = "f", digits = 4, decimal.mark = ","),
+            if (j > 1) paste0("^{", j, "}") else ""), character(1))
+  sprintf("$\\hat\\%s(B) = 1 %s$", letra, paste(t, collapse = " "))
+}
+mostrar_7a <- function(r) {
+  a <- r$modelo
+  cat(sprintf("**%s**\n\n", a$etiqueta))
+  rr <- r$raices
+  if (nrow(rr) == 0) {
+    cat("El modelo no tiene parte AR ni parte MA: $\\phi(B) = \\theta(B) = 1$, de modo que no hay raíces que calcular.\n\n")
+    return(invisible(NULL))
+  }
+  pols <- c(poli_txt(a$phi, "phi"), poli_txt(a$theta, "theta"))
+  cat(paste(pols, collapse = "; "), "\n\n")
+  t7 <- data.frame(Polinomio = ifelse(rr$polinomio == "phi(B)", "$\\hat\\phi(B)$", "$\\hat\\theta(B)$"),
+                   Real = f2(rr$raiz_real, 4), Imaginaria = f2(rr$raiz_imag, 4),
+                   Modulo = f2(rr$modulo, 4),
+                   Fuera = ifelse(rr$fuera_del_circulo, "sí", "no"))
+  names(t7) <- c("Polinomio", "Parte real", "Parte imaginaria", "Módulo", "¿Fuera del círculo unidad?")
+  cat(tabla(t7, row.names = FALSE, align = "lcccc",
+            caption = sprintf("Serie %d, %s: raíces de los polinomios estimados.", r$meta$serie, a$etiqueta)),
+      sep = "\n")
+}
+```
+
+
 ::: {.panel-tabset group="serie"}
 
 ### Serie 1 · Estéril
 
-*Pendiente.*
+```{r s7a-1, results = "asis"}
+mostrar_7a(R1)
+```
 
 ### Serie 2 · Acción
 
-*Pendiente.*
+```{r s7a-2, results = "asis"}
+mostrar_7a(R2)
+```
 
 ### Serie 3 · Costo
 
-*Pendiente.*
+```{r s7a-3, results = "asis"}
+mostrar_7a(R3)
+```
 
 :::
 
 ## Prueba t del último coeficiente y correlaciones de los estimadores
 
+Para el modelo elegido de cada serie se prueba el último coeficiente de cada parte, $\phi_p$ y $\theta_q$ (`prueba_ultimo_coef()` en `R/05-validacion.R`). Con estimadores de máxima verosimilitud, $t = \hat\beta / \widehat{\text{ee}}(\hat\beta)$ sigue aproximadamente una $N(0, 1)$ bajo $H_0$; como referencia se reporta también el valor crítico de una $t$ de Student con $n - k$ grados de libertad, donde $k$ es el número de parámetros estimados de la media. Después va la matriz de correlaciones de los estimadores, que se obtiene de la matriz de covarianzas de `arima()` en la notación del curso (`correlaciones_estimadores()`).
+
+```{r s7b-fun}
+simbolo_param <- function(x) {
+  x <- sub("^phi(\\d+)$", "\\\\phi_{\\1}", x)
+  x <- sub("^theta(\\d+)$", "\\\\theta_{\\1}", x)
+  sub("^mu$", "\\\\mu_W", x)
+}
+mostrar_7b <- function(r) {
+  a <- r$modelo
+  cat(sprintf("**%s**\n\n", a$etiqueta))
+  ut <- r$ultimo_coef
+  if (is.null(ut)) {
+    cat("El modelo no tiene parte AR ni parte MA, de modo que no hay un último coeficiente $\\phi_p$ ni $\\theta_q$ que probar. El único parámetro de la media es $\\mu_W$, cuya prueba de significancia está en la sección 4.4.\n\n")
+  } else {
+    for (j in seq_len(nrow(ut))) {
+      u <- ut[j, ]
+      s <- simbolo_param(u$parametro)
+      cat(sprintf(paste0(
+        "*Prueba sobre $%s$.*\n\n",
+        "1. **Hipótesis.** $H_0: %s = 0$ frente a $H_1: %s \\neq 0$.\n",
+        "2. **Estadístico.** $t = \\hat%s / \\widehat{\\text{ee}}(\\hat%s)$; bajo $H_0$, aproximadamente $N(0, 1)$ (referencia: $t_{%d}$).\n",
+        "3. **Región de rechazo al 5 %%.** $|t| > %s$ (con $t_{%d}$: $|t| > %s$).\n",
+        "4. **Valor observado.** $\\hat%s = %s$, $\\widehat{\\text{ee}} = %s$, $t = %s$; valor p $= %s$ (normal) y $%s$ ($t_{%d}$).\n",
+        "5. **Decisión.** %s al 5 %%.\n\n"),
+        s, s, s, s, s, u$gl_t,
+        f2(u$vc_normal, 3), u$gl_t, f2(u$vc_t, 3),
+        s, f2(u$estimado, 4), f2(u$ee, 4), f2(u$t, 3),
+        formatC(u$valor_p_normal, format = "g", digits = 3, decimal.mark = ","),
+        formatC(u$valor_p_t, format = "g", digits = 3, decimal.mark = ","), u$gl_t,
+        if (u$rechaza) "Se rechaza $H_0$" else "No se rechaza $H_0$"))
+    }
+  }
+  cm <- r$correlaciones
+  if (!is.null(cm) && nrow(cm) > 1) {
+    nm <- paste0("$\\hat", simbolo_param(rownames(cm)), "$")
+    t7 <- as.data.frame(matrix(f2(cm, 3), nrow(cm), dimnames = list(NULL, nm)), check.names = FALSE)
+    t7 <- cbind(` ` = nm, t7)
+    cat(tabla(t7, row.names = FALSE, align = paste(rep("c", ncol(t7)), collapse = ""),
+              caption = sprintf("Serie %d, %s: correlaciones de los estimadores.", r$meta$serie, a$etiqueta)),
+        sep = "\n")
+  } else {
+    cat("\n\nEl modelo tiene un solo parámetro estimado, de modo que la matriz de correlaciones de los estimadores es $1 \\times 1$ y no aporta información.\n\n")
+  }
+}
+```
+
 ::: {.panel-tabset group="serie"}
 
 ### Serie 1 · Estéril
 
-*Pendiente.*
+```{r s7b-1, results = "asis"}
+mostrar_7b(R1)
+```
+
+Se realiza la prueba $t$ sobre el último coeficiente $\theta_1$ del modelo ARIMA(0,2,1) sin constante, obteniendo un estadístico observado $t = -4.516$ ($\vert{}t\vert{} > 1.986$ con distribución $t_{93}$, valor-$p = 1.85 \times 10^{-5}$), por lo que se rechaza $H_0: \theta_1 = 0$ con un nivel de significancia del 5%. Esto confirma que $\theta_1$ es estadísticamente significativo y aporta información explicativa necesaria al modelo. Además, al tener un único parámetro estimado, su matriz de correlaciones es $1 \times 1$ (igual a $1$) y no aporta información adicional sobre colinealidad entre estimadores.   
+
 
 ### Serie 2 · Acción
 
-*Pendiente.*
+```{r s7b-2, results = "asis"}
+mostrar_7b(R2)
+```
+
+El ARIMA(0,1,0) con constante no tiene parte AR ni parte MA, de modo que no hay un último coeficiente $\phi_p$ o $\theta_q$ que probar. El único parámetro de la media es la deriva $\mu_W$, que es significativa: su prueba con la regla $S_{\bar W}$ (sección 4.4) rechaza $H_0: \mu_W = 0$, y su intervalo de confianza del 95 % por máxima verosimilitud (sección 6.1), $[0{,}0028;\ 0{,}0110]$, excluye el cero. Con un solo parámetro, la matriz de correlaciones es $1 \times 1$ y no aporta información sobre colinealidad.
 
 ### Serie 3 · Costo
 
-*Pendiente.*
+```{r s7b-3, results = "asis"}
+mostrar_7b(R3)
+```
+
+Para la Serie 3, ARIMA(3,1,0) con constante, el último coeficiente es $\phi_3$. Al realizar la prueba $t$ se obtiene $t = 3.625$ ($\vert{}t\vert{} > 1.977$ con distribución $t_{139}$, valor-$p = 0.000404$), por lo que se rechaza $H_0: \phi_3 = 0$ con un nivel de significancia del 5%, confirmando que $\phi_3$ aporta información explicativa al modelo. En la matriz de correlaciones se observa que no hay presencia de colinealidad entre las estimaciones, ya que todas las correlaciones cruzadas son bajas ($\vert{}\text{Corr}\vert{} \le 0.303$, siendo la mayor entre $\hat{\phi}_1$ y $\hat{\phi}_3$), por lo que los parámetros están bien identificados de forma independiente.
 
 :::
 
 ## Residuos y prueba de Ljung–Box
 
+Para el modelo elegido de cada serie se grafican los residuos $\hat a_t$ en el tiempo (con bandas $\pm 2\hat\sigma_a$) y su ACF y su PACF muestrales (con bandas $\pm 1{,}96/\sqrt n$). Después se aplica la prueba de Ljung y Box (`ljung_box()` en `R/05-validacion.R`, pieza propia),
+$$Q = n(n + 2)\sum_{k=1}^{m}\frac{r_k^2(\hat a)}{n - k},$$
+que bajo $H_0$ sigue aproximadamente una $\chi^2$ con $m - p - q$ grados de libertad. El número de rezagos $m$ es el mismo de la identificación (sección 5.1), $m = \min(\lfloor n/4 \rfloor, 24)$, y la tabla de sensibilidad repite la prueba con $m = 6, 12, 18, 24$.
+
+```{r s7c-fun}
+texto_lb <- function(r) {
+  lb <- r$lb; a <- r$modelo
+  p <- a$orden[1]; q <- a$orden[3]
+  cat(sprintf(paste0(
+    "*Prueba de Ljung y Box sobre los residuos de %s, con $m = %d$ rezagos y $n = %d$ residuos.*\n\n",
+    "1. **Hipótesis.** $H_0: \\rho_1(a) = \\dots = \\rho_{%d}(a) = 0$ (los residuos son ruido blanco) frente a $H_1$: al menos una $\\rho_k(a) \\neq 0$, $k \\le %d$.\n",
+    "2. **Estadístico.** $Q = n(n+2)\\sum_{k=1}^{%d} r_k^2(\\hat a)/(n-k)$; bajo $H_0$, aproximadamente $\\chi^2_{m-p-q} = \\chi^2_{%d - %d - %d} = \\chi^2_{%d}$.\n",
+    "3. **Región de rechazo al 5 %%.** $Q > \\chi^2_{0,95;\\,%d} = %s$.\n",
+    "4. **Valor observado.** $Q = %s$; valor p $= %s$.\n",
+    "5. **Decisión.** %s al 5 %%.\n\n"),
+    a$etiqueta, lb$m, lb$n, lb$m, lb$m, lb$m, lb$m, p, q, lb$gl,
+    lb$gl, f2(lb$vc, 3), f2(lb$Q, 3), f2(lb$valor_p, 4),
+    if (lb$rechaza) "Se rechaza $H_0$" else "No se rechaza $H_0$"))
+  s <- r$lb_sens
+  t7 <- data.frame(m = s$m, gl = s$gl, Q = f2(s$Q, 3), vc = f2(s$vc, 3), p = f2(s$valor_p, 4),
+                   Decision = ifelse(s$rechaza, "rechaza", "no rechaza"))
+  names(t7) <- c("m", "Grados de libertad", "Q", "$\\chi^2_{0,95}$", "Valor p", "Decisión al 5 %")
+  cat(tabla(t7, row.names = FALSE, align = "cccccc",
+            caption = sprintf("Serie %d, %s: sensibilidad de la prueba de Ljung y Box al número de rezagos m.",
+                              r$meta$serie, a$etiqueta)), sep = "\n")
+}
+```
+
 ::: {.panel-tabset group="serie"}
 
 ### Serie 1 · Estéril
 
-*Pendiente.*
+```{r s7c-1-fig, fig.width = 9, fig.height = 6.5, fig.cap = sprintf("Serie 1, %s: residuos en el tiempo, ACF y PACF. n = %d residuos.", R1$modelo$etiqueta, length(R1$modelo$residuos))}
+graficar_residuos(R1$modelo, R1$datos$fecha, R1$meta, R1$m)
+```
+
+
+
+```{r s7c-1, results = "asis"}
+texto_lb(R1)
+```
+
+
+Para la Serie 1 (ARIMA(0,2,1) sin constante, $n = 94$), el gráfico de los residuos en el tiempo muestra fluctuaciones aleatorias alrededor de cero sin tendencia ni estructura remanente, manteniéndose dentro de las bandas de $\pm 2\hat{\sigma}$ salvo por un par de observaciones puntuales. En la ACF y la PACF muestrales, los rezagos se ubican dentro de las bandas del 95% ($\pm 1.96/\sqrt{n}$), con apenas un toque marginal en el rezago $k = 6$ (y $k = 8$ en la PACF) atribuible al azar muestral. Esto se confirma con la prueba de Ljung–Box para $m = 23$ rezagos ($\text{gl} = 22$), donde $Q = 14.798$ y el valor-$p = 0.8708 > 0.05$, así como en el análisis de sensibilidad para $m \in \{6, 12, 18, 24\}$ (valores-$p$ entre $0.3442$ y $0.8828$), por lo que no se rechaza $H_0$ y se concluye que los residuos son ruido blanco.  
+
 
 ### Serie 2 · Acción
 
-*Pendiente.*
+```{r s7c-2-fig, fig.width = 9, fig.height = 6.5, fig.cap = sprintf("Serie 2, %s: residuos en el tiempo, ACF y PACF. n = %d residuos.", R2$modelo$etiqueta, length(R2$modelo$residuos))}
+graficar_residuos(R2$modelo, R2$datos$fecha, R2$meta, R2$m)
+```
+
+```{r s7c-2, results = "asis"}
+texto_lb(R2)
+```
+
+Para la Serie 2 (ARIMA(0,1,0) con constante, $n = 199$), los residuos en el tiempo oscilan aleatoriamente en torno a cero sin tendencia ni patrón evidente, manteniéndose en su mayoría dentro de las bandas de $\pm 2\hat{\sigma}$ salvo por observaciones aisladas. En la ACF y la PACF los rezagos caen mayoritariamente dentro de las bandas del 95% ($\pm 1.96/\sqrt{n}$), con apenas un pico aislado en la ACF (cerca del rezago $k = 21$) sin estructura sistemática. La prueba de Ljung–Box para $m = 24$ rezagos ($\text{gl} = 24$) arroja $Q = 29.793$ y valor-$p = 0.1917 > 0.05$, y la tabla de sensibilidad confirma la misma decisión de no rechazo para $m \in \{6, 12, 18, 24\}$ (valores-$p$ entre $0.1917$ y $0.5677$), concluyendo que los residuos son ruido blanco. 
 
 ### Serie 3 · Costo
 
-*Pendiente.*
+```{r s7c-3-fig, fig.width = 9, fig.height = 6.5, fig.cap = sprintf("Serie 3, %s: residuos en el tiempo, ACF y PACF. n = %d residuos.", R3$modelo$etiqueta, length(R3$modelo$residuos))}
+graficar_residuos(R3$modelo, R3$datos$fecha, R3$meta, R3$m)
+```
+
+```{r s7c-3, results = "asis"}
+texto_lb(R3)
+```
+
+Para la Serie 3 (ARIMA(3,1,0) con constante, $n = 143$), los residuos en el tiempo fluctúan aleatoriamente en torno a cero sin tendencia ni patrón evidente, manteniéndose mayoritariamente dentro de las bandas de $\pm 2\hat{\sigma}$ salvo por observaciones puntuales aisladas. En la ACF y la PACF muestrales los rezagos caen casi en su totalidad dentro de las bandas del 95% ($\pm 1.96/\sqrt{n}$), con solo un toque marginal aislado alrededor de $k = 8$ en la PACF sin estructura sistemática. La prueba de Ljung–Box para $m = 24$ rezagos ($\text{gl} = 21$) arroja $Q = 14.380$ y valor-$p = 0.8527 > 0.05$, y la tabla de sensibilidad ratifica que no se rechaza $H_0$ para $m \in \{6, 12, 18, 24\}$ (valores-$p$ entre $0.5978$ y $0.9600$), concluyendo que los residuos son ruido blanco. 
 
 :::
 
 ## Normalidad de los residuos
 
+Para el modelo elegido de cada serie se revisa la normalidad de los residuos con el gráfico cuantil-cuantil, el histograma con la densidad normal, la asimetría $\hat A = m_3/m_2^{3/2}$, la curtosis $\hat K = m_4/m_2^2$ (con $m_j$ el momento central muestral de orden $j$) y la prueba de Jarque y Bera (`normalidad()` en `R/05-validacion.R`; el estadístico se contrasta con `tseries::jarque.bera.test()`).
+
+```{r s7d-fun}
+texto_jb <- function(r) {
+  nm <- r$normalidad; a <- r$modelo
+  t7 <- data.frame(n = nm$n, A = f2(nm$asimetria, 4), K = f2(nm$curtosis, 4),
+                   EK = f2(nm$exceso_curtosis, 4), JB = f2(nm$JB, 4), JBt = f2(nm$JB_tseries, 4))
+  names(t7) <- c("n", "Asimetría", "Curtosis", "Exceso de curtosis (K − 3)", "JB (propio)", "JB (tseries)")
+  cat(tabla(t7, row.names = FALSE, align = "cccccc",
+            caption = sprintf("Serie %d, %s: momentos de los residuos y estadístico de Jarque y Bera.",
+                              r$meta$serie, a$etiqueta)), sep = "\n")
+  cat(sprintf(paste0(
+    "\n\n*Prueba de Jarque y Bera sobre los residuos de %s, con $n = %d$.*\n\n",
+    "1. **Hipótesis.** $H_0$: los residuos provienen de una distribución normal (asimetría 0 y curtosis 3) frente a $H_1$: no provienen de una distribución normal.\n",
+    "2. **Estadístico.** $JB = \\dfrac{n}{6}\\left[\\hat A^2 + \\dfrac{(\\hat K - 3)^2}{4}\\right]$; bajo $H_0$, aproximadamente $\\chi^2_2$.\n",
+    "3. **Región de rechazo al 5 %%.** $JB > \\chi^2_{0,95;\\,2} = %s$.\n",
+    "4. **Valor observado.** $\\hat A = %s$, $\\hat K = %s$, $JB = %s$; valor p $= %s$.\n",
+    "5. **Decisión.** %s al 5 %%.\n\n"),
+    a$etiqueta, nm$n, f2(nm$vc, 3), f2(nm$asimetria, 4), f2(nm$curtosis, 4), f2(nm$JB, 3),
+    formatC(nm$valor_p, format = "g", digits = 4, decimal.mark = ","),
+    if (nm$rechaza) "Se rechaza $H_0$" else "No se rechaza $H_0$"))
+}
+```
+
 ::: {.panel-tabset group="serie"}
 
 ### Serie 1 · Estéril
 
-*Pendiente.*
+```{r s7d-1-fig, fig.width = 9, fig.height = 4, fig.cap = sprintf("Serie 1, %s: gráfico cuantil-cuantil normal e histograma de los residuos. n = %d.", R1$modelo$etiqueta, length(R1$modelo$residuos))}
+graficar_normalidad(R1$modelo, R1$meta)
+```
+
+```{r s7d-1, results = "asis"}
+texto_jb(R1)
+```
 
 ### Serie 2 · Acción
 
-*Pendiente.*
+```{r s7d-2-fig, fig.width = 9, fig.height = 4, fig.cap = sprintf("Serie 2, %s: gráfico cuantil-cuantil normal e histograma de los residuos. n = %d.", R2$modelo$etiqueta, length(R2$modelo$residuos))}
+graficar_normalidad(R2$modelo, R2$meta)
+```
+
+```{r s7d-2, results = "asis"}
+texto_jb(R2)
+```
 
 ### Serie 3 · Costo
 
-*Pendiente.*
+```{r s7d-3-fig, fig.width = 9, fig.height = 4, fig.cap = sprintf("Serie 3, %s: gráfico cuantil-cuantil normal e histograma de los residuos. n = %d.", R3$modelo$etiqueta, length(R3$modelo$residuos))}
+graficar_normalidad(R3$modelo, R3$meta)
+```
+
+```{r s7d-3, results = "asis"}
+texto_jb(R3)
+```
 
 :::
+
+ En ninguna de las tres series se rechaza la normalidad de los residuos al 5 %. En la **serie 1** (ARIMA(0,2,1), $n = 94$), $JB = 4{,}558$ con valor p $= 0{,}102$: es la serie más alejada de la normalidad, por una asimetría negativa moderada ($\hat A = -0{,}511$) que se ve en el gráfico cuantil-cuantil como unos pocos puntos por debajo de la recta en la cola izquierda, con una curtosis cercana a 3 ($\hat K = 3{,}347$); con 94 residuos esa asimetría no alcanza a ser significativa. En la **serie 2** (ARIMA(0,1,0), $n = 199$), $JB = 0{,}795$ con valor p $= 0{,}672$, con asimetría y curtosis muy cercanas a las de la normal ($\hat A = 0{,}134$, $\hat K = 3{,}155$): los rendimientos semanales no muestran las colas pesadas que suelen tener los precios de acciones. En la **serie 3** (ARIMA(3,1,0), $n = 143$), $JB = 0{,}624$ con valor p $= 0{,}732$ ($\hat A = -0{,}062$, $\hat K = 2{,}701$). En los tres casos, los puntos del gráfico cuantil-cuantil siguen la recta y el histograma se ajusta a la densidad normal. El supuesto de normalidad es razonable, lo que respalda la estimación por máxima verosimilitud gaussiana y permite construir intervalos de pronóstico con cuantiles normales.
 
 ## Sobreajuste
 
+Al modelo elegido de cada serie se le agrega, por separado, un coeficiente autorregresivo más y un coeficiente de promedio móvil más, con la misma $\lambda$, el mismo $d$ y la misma especificación determinista, y se estiman por máxima verosimilitud exacta (`sobreajuste()` en `R/05-validacion.R`). En cada modelo ampliado se prueba el coeficiente nuevo y se comparan el AIC y el SBC (calculados por `AIC()` y `BIC()` de R sobre la verosimilitud exacta) con los del modelo elegido.
+
+```{r s7e-fun}
+mostrar_7e <- function(r) {
+  so <- r$sobreajuste; a <- r$modelo
+  t7 <- data.frame(Amp = so$ampliacion, Modelo = so$modelo,
+                   Coef = paste0("$\\hat", simbolo_param(so$coef_nuevo), "$"),
+                   Est = f2(so$estimado, 4), ee = f2(so$ee, 4), t = f2(so$t, 3),
+                   p = f2(so$valor_p, 4),
+                   AIC = sprintf("%s (elegido: %s)", f2(so$AIC_R, 2), f2(so$AIC_R_elegido, 2)),
+                   BIC = sprintf("%s (elegido: %s)", f2(so$BIC_R, 2), f2(so$BIC_R_elegido, 2)))
+  names(t7) <- c("Ampliación", "Modelo ampliado", "Coeficiente nuevo", "Estimado", "Error estándar",
+                 "t", "Valor p", "AIC", "SBC")
+  cat(tabla(t7, row.names = FALSE, align = "llccccccc",
+            caption = sprintf("Serie %d: sobreajuste del modelo elegido, %s.", r$meta$serie, a$etiqueta)),
+      sep = "\n")
+  for (j in seq_len(nrow(so))) {
+    u <- so[j, ]
+    s <- simbolo_param(u$coef_nuevo)
+    cat(sprintf(paste0(
+      "\n\n*Prueba sobre el coeficiente nuevo $%s$ del %s.*\n\n",
+      "1. **Hipótesis.** $H_0: %s = 0$ frente a $H_1: %s \\neq 0$.\n",
+      "2. **Estadístico.** $t = \\hat%s / \\widehat{\\text{ee}}(\\hat%s)$; bajo $H_0$, aproximadamente $N(0, 1)$.\n",
+      "3. **Región de rechazo al 5 %%.** $|t| > %s$.\n",
+      "4. **Valor observado.** $\\hat%s = %s$, $\\widehat{\\text{ee}} = %s$, $t = %s$; valor p $= %s$.\n",
+      "5. **Decisión.** %s al 5 %%.\n\n"),
+      s, u$modelo, s, s, s, s, f2(stats::qnorm(0.975), 3),
+      s, f2(u$estimado, 4), f2(u$ee, 4), f2(u$t, 3), f2(u$valor_p, 4),
+      if (u$rechaza) "Se rechaza $H_0$" else "No se rechaza $H_0$"))
+  }
+}
+```
+
 ::: {.panel-tabset group="serie"}
 
 ### Serie 1 · Estéril
 
-*Pendiente.*
+```{r s7e-1, results = "asis"}
+mostrar_7e(R1)
+```
 
 ### Serie 2 · Acción
 
-*Pendiente.*
+```{r s7e-2, results = "asis"}
+mostrar_7e(R2)
+```
 
 ### Serie 3 · Costo
 
-*Pendiente.*
+```{r s7e-3, results = "asis"}
+mostrar_7e(R3)
+```
 
 :::
+
+En las seis ampliaciones el coeficiente nuevo **no es significativo** al 5 % y el AIC y el SBC **empeoran** (aumentan) frente a los del modelo elegido:
+
+- **Serie 1**, ARIMA(0,2,1): el $\phi_1$ agregado en el ARIMA(1,2,1) tiene valor p $= 0{,}374$, y el $\theta_2$ del ARIMA(0,2,2), valor p $= 0{,}360$. El AIC pasa de $-345{,}18$ a $-343{,}94$ y $-344{,}00$, y el SBC de $-340{,}10$ a $-336{,}31$ y $-336{,}37$.
+- **Serie 2**, ARIMA(0,1,0): el $\phi_1$ del ARIMA(1,1,0) tiene valor p $= 0{,}683$, y el $\theta_1$ del ARIMA(0,1,1), valor p $= 0{,}666$. El AIC pasa de $-836{,}76$ a $-834{,}93$ y $-834{,}95$, y el SBC de $-830{,}18$ a $-825{,}05$ y $-825{,}07$.
+- **Serie 3**, ARIMA(3,1,0): el $\phi_4$ del ARIMA(4,1,0) tiene valor p $= 0{,}937$, y el $\theta_1$ del ARIMA(3,1,1), valor p $= 0{,}932$, con un error estándar ($0{,}304$) doce veces mayor que el estimado, señal de un parámetro redundante. El AIC pasa de $208{,}41$ a $210{,}41$ y el SBC de $223{,}23$ a $228{,}18$.
+
+El término adicional no captura estructura que el modelo elegido haya dejado por fuera: los tres modelos elegidos no están subajustados y ampliarlos solo agrega parámetros sin mejorar el ajuste. Estos AIC y SBC son los de `AIC()` y `BIC()` de R sobre la verosimilitud exacta, que tienen otra escala que los de la regla del curso (sección 6.3), pero se comparan entre modelos de la misma serie del mismo modo.
 
 ## El ciclo completo
 
+Todos los candidatos que se probaron en cada serie pasan por los mismos chequeos de la validación (`resumen_validacion()` en `R/05-validacion.R`): el módulo mínimo de las raíces de $\hat\phi(B)$ y de $\hat\theta(B)$ (estacionariedad e invertibilidad), la prueba t del último coeficiente de cada parte, la prueba de Ljung y Box con $m - p - q$ grados de libertad (mismo $m$ de la sección 7.3) y la prueba de Jarque y Bera. Se agregan el AIC y el SBC de la sección 6.3. En cada tabla, los chequeos van en las filas y los candidatos en las columnas; ✓ indica que el candidato cumple el chequeo, ✗ que lo falla y — que no aplica porque el modelo no tiene esa parte. El resultado resume las raíces, la prueba t y la de Ljung–Box; la normalidad se reporta aparte porque no descarta un modelo por sí sola.
+
+```{r s7f-fun}
+mostrar_7f <- function(r) {
+  cv <- r$ciclo; cr <- r$criterios
+  fp4 <- function(x) ifelse(x < 1e-4, "< 0,0001", f2(x, 4))
+  celda <- function(x, ok, fmt) ifelse(is.na(x), "—", paste(fmt(x), ifelse(ok, "✓", "✗")))
+  ok_phi <- is.na(cv$min_mod_phi) | cv$min_mod_phi > 1
+  ok_theta <- is.na(cv$min_mod_theta) | cv$min_mod_theta > 1
+  ok_ar <- is.na(cv$p_ultimo_AR) | cv$p_ultimo_AR < 0.05
+  ok_ma <- is.na(cv$p_ultimo_MA) | cv$p_ultimo_MA < 0.05
+  ok_lb <- cv$p_LB > 0.05
+  ok_jb <- cv$p_JB > 0.05
+  pasa <- ok_phi & ok_theta & ok_ar & ok_ma & ok_lb
+  marca <- function(x) ifelse(x == min(x), paste(f2(x, 2), "←"), f2(x, 2))
+  filas <- rbind(
+    `Mín. módulo de las raíces de $\\hat\\phi(B)$ (> 1)` = celda(cv$min_mod_phi, ok_phi, function(x) f2(x, 3)),
+    `Mín. módulo de las raíces de $\\hat\\theta(B)$ (> 1)` = celda(cv$min_mod_theta, ok_theta, function(x) f2(x, 3)),
+    `Valor p del último coeficiente AR (< 0,05)` = celda(cv$p_ultimo_AR, ok_ar, fp4),
+    `Valor p del último coeficiente MA (< 0,05)` = celda(cv$p_ultimo_MA, ok_ma, fp4),
+    `Valor p de Ljung–Box (> 0,05)` = paste(sprintf("%s (gl = %d)", f2(cv$p_LB, 4), cv$gl_LB), ifelse(ok_lb, "✓", "✗")),
+    `Valor p de Jarque–Bera (> 0,05)` = paste(f2(cv$p_JB, 4), ifelse(ok_jb, "✓", "✗")),
+    `AIC (sección 6.3)` = marca(cr$AIC),
+    `SBC (sección 6.3)` = marca(cr$SBC),
+    `**Resultado**` = ifelse(pasa, "**pasa**", "**falla**"))
+  t7 <- data.frame(Chequeo = rownames(filas), filas, check.names = FALSE, row.names = NULL)
+  names(t7) <- c("Chequeo", paste0(sub(" (con|sin) constante", "", cv$modelo),
+                                   ifelse(seq_len(nrow(cv)) == r$elegido, " (elegido)", "")))
+  cat(tabla(t7, row.names = FALSE, align = paste0("l", strrep("c", nrow(cv))),
+            caption = sprintf("Serie %d: candidatos %s frente a los chequeos de la validación. ✓ cumple, ✗ falla, — no aplica; ← menor valor.",
+                              r$meta$serie, ifelse(r$constante, "con constante", "sin constante"))), sep = "\n")
+}
+```
+
 ::: {.panel-tabset group="serie"}
 
 ### Serie 1 · Estéril
 
-*Pendiente.*
+```{r s7f-1, results = "asis"}
+mostrar_7f(R1)
+```
 
 ### Serie 2 · Acción
 
-*Pendiente.*
+```{r s7f-2, results = "asis"}
+mostrar_7f(R2)
+```
 
 ### Serie 3 · Costo
 
-*Pendiente.*
+```{r s7f-3, results = "asis"}
+mostrar_7f(R3)
+```
 
 :::
+
+El recorrido de identificación, estimación y validación terminó en un modelo que pasa todos los chequeos en cada serie:
+
+- **Serie 1.** El ARIMA(0,2,1) y el ARIMA(1,2,0) pasan todos los chequeos: raíces fuera del círculo unidad (módulos 2,562 y 2,567), último coeficiente significativo (valor p < 0,0001), residuos blancos (Ljung–Box, valores p 0,871 y 0,667) y normales (Jarque–Bera, valores p 0,102 y 0,160). El ARIMA(1,2,1) **falla** la prueba t: ni $\hat\phi_1$ (valor p 0,374) ni $\hat\theta_1$ (valor p 0,340) son significativos, porque con los dos términos juntos ninguno aporta información que el otro no dé ya; se descarta por estar sobreparametrizado. Entre los dos que pasan, el ARIMA(0,2,1) tiene el menor AIC y el menor SBC, aunque la diferencia (0,39) es mínima: los dos modelos describen casi la misma dinámica, porque con $\rho_1 \approx 0{,}38$ un MA(1) y un AR(1) son casi indistinguibles (sección 5.1). Se elige el ARIMA(0,2,1) por los criterios de información.
+- **Serie 2.** La caminata aleatoria con deriva, ARIMA(0,1,0), pasa todos los chequeos: no tiene raíces ni coeficientes AR o MA que probar, su deriva es significativa y sus residuos son blancos (valor p 0,192) y normales (valor p 0,672). El ARIMA(1,1,0) y el ARIMA(0,1,1) **fallan** la prueba t (valores p 0,683 y 0,666): el término agregado no es significativo. Se descartan por parsimonia, lo que confirman el AIC y el SBC.
+- **Serie 3.** El ARIMA(0,1,3), el candidato que la EACF favorecía en la sección 5.2, **falla** la prueba t del último coeficiente: $\hat\theta_3$ no es significativo (valor p 0,211), aunque sus residuos son blancos (valor p 0,210). **Qué se cambió y por qué:** se pasó a la forma autorregresiva, ARIMA(3,1,0), que sugería la PACF que se corta tras el rezago 3. Ese modelo pasa todos los chequeos: raíces fuera del círculo unidad (módulo mínimo 1,387), $\hat\phi_3$ significativo (valor p 0,0003), residuos blancos (valor p 0,853) y normales (valor p 0,732), y tiene además el menor AIC y el menor SBC.
+
+Los modelos finales son el **ARIMA(0,2,1) sin constante** para el estéril acumulado, el **ARIMA(0,1,0) con constante** para el logaritmo del precio de la acción y el **ARIMA(3,1,0) con constante** para el costo de extracción. Los tres coinciden con los que propone `auto.arima()` (sección 6.4).
